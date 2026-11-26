@@ -1,12 +1,13 @@
-"""강의노트 Part 4 슬라이드 54: 모델 선택 — Gemini 기본, LiteLLM 경유로 다른 공급자.
+"""Lecture Notes Part 4, slide 54: Model choice — Gemini by default, other providers via LiteLLM.
 
-ANTHROPIC_API_KEY 가 있으면 Claude 모델을, 없으면 Gemini 로 대체한다.
+If ANTHROPIC_API_KEY is set, a Claude model is used; otherwise it falls back to Gemini.
 """
 import os
 
 from google.adk import Agent
 
 if os.getenv("ANTHROPIC_API_KEY"):
+    print("ANTHROPIC_API_KEY environment variable is set; using LiteLLM.")
     from google.adk.models.lite_llm import LiteLlm
 
     model = LiteLlm(model=os.getenv("LITELLM_MODEL", "anthropic/claude-sonnet-5-5"))
@@ -16,5 +17,5 @@ else:
 root_agent = Agent(
     name="multi_model_agent",
     model=model,
-    instruction="너는 어떤 모델 위에서 동작하는지 한 문장으로 소개하고 질문에 답하라.",
+    instruction="Introduce in one sentence which model you are running on, then answer the question.",
 )

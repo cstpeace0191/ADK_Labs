@@ -1,12 +1,12 @@
-"""Part 12 관측성 실습 공통 도우미 (모두 LLM 없이 동작).
+"""Shared helpers for the Part 12 observability labs (all run without an LLM).
 
-- install_telemetry · print_span_tree · to_openmetrics · fake_llm은 common/telemetry_util.py에 있다
-  (Part 14 실습 7단계도 같은 도구를 쓴다).
-- FakeLlm: 대본대로 답하는 '가짜 모델'. BaseLlm을 상속해 실제 모델 자리에 끼우므로
-  ADK의 generate_content span · 토큰 지표가 진짜 Gemini를 쓸 때와 똑같이 만들어진다.
-  (부록 A의 before_model_callback 방식은 모델 호출을 건너뛰어 이런 span이 생기지 않는다.)
-- weather_agent(): get_weather 도구 하나를 가진 실습용 에이전트
-- run_turn(): Runner로 한 턴 실행
+- install_telemetry · print_span_tree · to_openmetrics · fake_llm live in common/telemetry_util.py
+  (Part 14 Lab step 7 uses the same tools).
+- FakeLlm: a 'fake model' that answers from a script. It subclasses BaseLlm and takes the real model's place, so
+  ADK's generate_content spans · token metrics are produced exactly as with the real Gemini.
+  (The before_model_callback approach from Appendix A skips the model call, so such spans are not created.)
+- weather_agent(): a lab agent with a single get_weather tool
+- run_turn(): runs one turn with the Runner
 """
 from __future__ import annotations
 
@@ -18,21 +18,21 @@ APP = "obs_lab"
 USER = "u1"
 
 
-# --------------------------------------------------------------------------- 가짜 모델 · 에이전트
+# --------------------------------------------------------------------------- fake model · agent
 def get_weather(city: str) -> dict:
-    """도시의 현재 날씨를 돌려준다."""
-    table = {"Seoul": ("맑음", 21), "Busan": ("흐림", 19)}
-    sky, temp = table.get(city, ("알 수 없음", None))
+    """Returns the current weather of a city."""
+    table = {"Seoul": ("Sunny", 21), "Busan": ("Cloudy", 19)}
+    sky, temp = table.get(city, ("Unknown", None))
     if temp is None:
-        return {"status": "error", "message": f"{city} 날씨 정보 없음"}
+        return {"status": "error", "message": f"No weather information for {city}"}
     return {"status": "ok", "city": city, "sky": sky, "temp_c": temp}
 
 
 def weather_agent(script: list | None = None, **kw):
     from google.adk.agents import LlmAgent
-    script = script or [("get_weather", {"city": "Seoul"}), "서울은 맑고 21도입니다."]
+    script = script or [("get_weather", {"city": "Seoul"}), "Seoul is sunny and 21°C."]
     return LlmAgent(name="weather_agent", model=fake_llm(script),
-                    instruction="날씨를 물으면 get_weather 도구로 확인해 답한다.",
+                    instruction="When asked about the weather, check it with the get_weather tool and answer.",
                     tools=[get_weather], **kw)
 
 

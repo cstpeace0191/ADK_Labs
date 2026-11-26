@@ -1,9 +1,9 @@
-"""실습 5단계: HITL + Retry — 수강 취소는 RequestInput 승인, 외부 학사 API 에 RetryConfig.
+"""Lab step 5: HITL + Retry — course drops require RequestInput approval; RetryConfig on the external academic API.
 
-4단계 그래프에 DROP 라우트를 추가한다:
+Adds a DROP route to the step 4 graph:
 classify_intent ─ DROP → fetch_registrar(Retry) → confirm_drop(RequestInput) ─ CONFIRM → apply_drop
                                                                               └ CANCEL  → drop_cancelled
-되돌리기 어려운 쓰기(apply_drop)는 사람 승인 '이후' 노드에 두어, 재시도·재개 시 중복 실행을 막는다.
+The hard-to-undo write (apply_drop) is placed in a node 'after' human approval to prevent duplicate execution on retry/resume.
 """
 import random
 
@@ -14,7 +14,7 @@ from pydantic import BaseModel
 from step2_tools.agent import COURSES, ENROLLMENTS
 from step4_workflow import agent as step4
 
-FLAKY_RATE = 0.5  # 외부 API 일시 오류 확률 (실습용)
+FLAKY_RATE = 0.5  # probability of a transient external API error (lab only)
 _rng = random.Random(7)
 
 
@@ -24,7 +24,7 @@ class RegistrarUnavailable(ConnectionError):
 
 def _call_registrar(student_id: str, code: str) -> dict:
     if _rng.random() < FLAKY_RATE:
-        raise RegistrarUnavailable("학사 API 일시 장애")
+        raise RegistrarUnavailable("Academic API temporarily unavailable")
     enrolled = code in ENROLLMENTS.get(student_id, [])
     return {"code": code, "title": COURSES.get(code, {}).get("title", "?"), "enrolled": enrolled,
             "refund_rate": "100%" if enrolled else "-", "deadline": "2026-11-20"}
@@ -38,7 +38,7 @@ def fetch_registrar(ctx: Context, node_input: dict):
     sid = ctx.state.get("user:student_id")
     m = re.search(r"[A-Za-z]{2}\d{3}", node_input["text"])
     if not m:
-        return {"error": "취소할 과목 코드를 함께 입력하세요 (예: MA110 수강 취소)"}
+        return {"error": "Please include the course code to drop (e.g. drop MA110)"}
     return _call_registrar(sid, m.group(0).upper())
 
 
@@ -50,14 +50,14 @@ class DropDecision(BaseModel):
 @node(rerun_on_resume=True)
 async def confirm_drop(ctx: Context, node_input: dict):
     if node_input.get("error") or not node_input.get("enrolled"):
-        yield Event(output={**node_input, "reason": node_input.get("error", "수강 중인 과목이 아님")},
+        yield Event(output={**node_input, "reason": node_input.get("error", "not an enrolled course")},
                     route="CANCEL")
         return
     answer = ctx.resume_inputs.get("drop_confirm")
     if answer is None:
         yield RequestInput(interrupt_id="drop_confirm",
-                           message=f"{node_input['code']} {node_input['title']} 수강을 취소할까요? "
-                                   f"(마감 {node_input['deadline']}, 환불 {node_input['refund_rate']})",
+                           message=f"Drop {node_input['code']} {node_input['title']}? "
+                                   f"(deadline {node_input['deadline']}, refund {node_input['refund_rate']})",
                            payload=node_input, response_schema=DropDecision)
         return
     d = DropDecision.model_validate(answer)
@@ -66,18 +66,18 @@ async def confirm_drop(ctx: Context, node_input: dict):
 
 def apply_drop(ctx: Context, node_input: dict):
     sid = ctx.state.get("user:student_id")
-    ENROLLMENTS[sid] = [c for c in ENROLLMENTS.get(sid, []) if c != node_input["code"]]  # 목업 DB 쓰기
+    ENROLLMENTS[sid] = [c for c in ENROLLMENTS.get(sid, []) if c != node_input["code"]]  # mock DB write
     ctx.state["drop_log"] = ctx.state.get("drop_log", []) + [node_input["code"]]
-    return Event(message=f"✅ {node_input['code']} {node_input['title']} 수강 취소 완료. "
-                         f"남은 과목: {', '.join(ENROLLMENTS[sid]) or '없음'}")
+    return Event(message=f"✅ Dropped {node_input['code']} {node_input['title']}. "
+                         f"Remaining courses: {', '.join(ENROLLMENTS[sid]) or 'none'}")
 
 
 def drop_cancelled(node_input: dict):
-    return Event(message=f"수강 취소를 진행하지 않았습니다. ({node_input.get('reason') or '사용자 취소'})")
+    return Event(message=f"The course drop was not processed. ({node_input.get('reason') or 'cancelled by user'})")
 
 
-# DROP 이 ENROLL('수강 과목' 등)보다 먼저 검사되도록 맨 앞에 둔다
-KEYWORDS = {"DROP": ["수강 취소", "수강취소", "드랍", "drop"], **step4.INTENT_KEYWORDS}
+# Put DROP first so that it is checked before ENROLL ('my courses', etc.)
+KEYWORDS = {"DROP": ["drop", "withdraw from", "cancel enrollment"], **step4.INTENT_KEYWORDS}
 
 root_agent = Workflow(name="academic_hitl", edges=step4.build_edges(KEYWORDS, {"DROP": fetch_registrar}) + [
     (fetch_registrar, confirm_drop),

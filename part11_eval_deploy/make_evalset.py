@@ -1,8 +1,8 @@
-"""강의노트 Part 11 슬라이드 116: 평가셋(evalset) 생성 — ADK의 EvalSet 스키마로 직접 만든다.
+"""Lecture Notes Part 11, slide 116: Creating an evalset — built directly with ADK's EvalSet schema.
 
-각 케이스 = 사용자 질문 + 기대 도구 궤적(tool_uses) + 기대 최종 응답.
-실행: python make_evalset.py   →  weather_agent/weather.evalset.json
-(adk run weather_agent --save_session 으로 저장한 실제 세션을 adk web Eval 탭에서 평가셋으로 추가해도 된다.)
+Each case = user question + expected tool trajectory (tool_uses) + expected final response.
+Run: python make_evalset.py   →  weather_agent/weather.evalset.json
+(You can also add a real session saved with adk run weather_agent --save_session as an evalset in the adk web Eval tab.)
 """
 from pathlib import Path
 
@@ -11,9 +11,9 @@ from google.adk.evaluation.eval_set import EvalSet
 from google.genai import types
 
 CASES = [
-    ("seoul", "서울 날씨 알려줘", "서울", "서울은 맑음, 18°C입니다."),
-    ("busan", "부산 날씨는 어때?", "부산", "부산은 흐림, 20°C입니다."),
-    ("unknown", "제주 날씨?", "제주", "제주의 날씨 정보는 없습니다."),
+    ("seoul", "Tell me the weather in Seoul", "Seoul", "Seoul is sunny, 18°C."),
+    ("busan", "How's the weather in Busan?", "Busan", "Busan is cloudy, 20°C."),
+    ("unknown", "Weather in Jeju?", "Jeju", "There is no weather information for Jeju."),
 ]
 
 
@@ -33,7 +33,7 @@ def build() -> EvalSet:
         )
         cases.append(EvalCase(eval_id=cid, conversation=[inv],
                               session_input={"app_name": "weather_agent", "user_id": "eval_user", "state": {}}))
-    return EvalSet(eval_set_id="weather", name="weather", description="날씨 에이전트 회귀 테스트",
+    return EvalSet(eval_set_id="weather", name="weather", description="Weather agent regression test",
                    eval_cases=cases)
 
 

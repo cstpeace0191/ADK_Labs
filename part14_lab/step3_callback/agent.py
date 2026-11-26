@@ -1,6 +1,6 @@
-"""실습 3단계: Callback — 학번·개인정보 입력 차단 가드레일 + 도구 인자 검증.
+"""Lab step 3: Callbacks — a guardrail blocking student IDs and personal information + tool argument validation.
 
-2단계 에이전트의 모델·지시문·도구를 그대로 쓰고 콜백만 추가한다.
+Uses the step 2 agent's model, instruction, and tools as-is and only adds callbacks.
 """
 from google.adk import Agent
 from step2_tools.agent import root_agent as step2

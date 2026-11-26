@@ -1,7 +1,7 @@
-"""부록 A 실습 전체 실행 (LLM 없이). 각 스크립트를 'all'로 실행하고 성공 여부를 요약한다.
+"""Runs all Appendix A labs (without an LLM). Runs each script with 'all' and summarizes success.
 
-실행: python run_all.py          # 출력까지 모두 보기
-      python run_all.py --quiet  # 요약만 보기
+Run: python run_all.py          # see all output
+      python run_all.py --quiet  # see the summary only
 """
 import os
 import subprocess
@@ -23,7 +23,7 @@ def main() -> int:
         results.append((name, proc.returncode))
         if quiet and proc.returncode != 0:
             print(proc.stdout[-2000:], proc.stderr[-2000:], sep="\n")
-    print("\n=== 부록 A 실습 요약 ===")
+    print("\n=== Appendix A lab summary ===")
     for name, code in results:
         print(f"  {'OK  ' if code == 0 else 'FAIL'} {name}")
     return 0 if all(code == 0 for _, code in results) else 1

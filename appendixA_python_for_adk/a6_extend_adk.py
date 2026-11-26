@@ -1,10 +1,10 @@
-"""부록 A6 객체 모델 · 확장 (강의노트 _20261111f 슬라이드 191–194) — LLM 없이 실행.
+"""Appendix A6 Object model · extension (Lecture Notes _20261111f slides 191–194) — runs without an LLM.
 
-실행: python a6_extend_adk.py [model|custom|callback|decorator|all]
-  model     : Agent는 Pydantic 모델 — 이름 규칙 · 오타 인자(extra="forbid") · clone() (191, 본문 51)
-  custom    : BaseAgent 상속 + _run_async_impl (async generator)로 커스텀 흐름 (192)
-  callback  : 함수를 값으로 — sync · async 콜백 리스트, 플러그인 먼저, 처음 값에서 멈춤 (193, 본문 88–89)
-  decorator : functools.wraps 유무에 따른 도구 스키마, ToolContext 주입 (194, 본문 77)
+Run: python a6_extend_adk.py [model|custom|callback|decorator|all]
+  model     : Agent is a Pydantic model — naming rules · typo arguments (extra="forbid") · clone() (191, main text 51)
+  custom    : custom flow by subclassing BaseAgent + _run_async_impl (async generator) (192)
+  callback  : functions as values — lists of sync · async callbacks, plugins first, stops at the first value (193, main text 88–89)
+  decorator : tool schema with and without functools.wraps, ToolContext injection (194, main text 77)
 """
 import asyncio
 import functools
@@ -37,17 +37,17 @@ def say(author: str, ctx: InvocationContext, text: str, state: dict | None = Non
 
 # ---------------------------------------------------------------- model (191)
 def demo_model() -> None:
-    section("model: Agent는 Pydantic 모델이다 (슬라이드 191)")
+    section("model: Agent is a Pydantic model (slide 191)")
     for kwargs in ({"name": "my agent"}, {"name": "helper", "instructon": "hi"}, {"name": "user"}):
         try:
             LlmAgent(model=MODEL, **kwargs)
-            print(f"  LlmAgent({kwargs}) → 생성됨")
+            print(f"  LlmAgent({kwargs}) → created")
         except ValidationError as e:
             err = e.errors()[0]
             print(f"  LlmAgent({kwargs}) → ValidationError: {err['loc']} {err['msg']}")
-    base = LlmAgent(name="helper", model=MODEL, instruction="친절하게 답한다")
+    base = LlmAgent(name="helper", model=MODEL, instruction="Answer kindly")
     copy = base.clone(update={"name": "helper2"})
-    print(f"  clone(update=...) → {copy.name} (instruction 유지: {copy.instruction!r})")
+    print(f"  clone(update=...) → {copy.name} (instruction kept: {copy.instruction!r})")
 
 
 # ---------------------------------------------------------------- custom (192)
@@ -55,14 +55,14 @@ class Writer(BaseAgent):
     @override
     async def _run_async_impl(self, ctx: InvocationContext) -> AsyncGenerator[Event, None]:
         n = ctx.session.state.get("round", 0) + 1
-        yield say(self.name, ctx, f"초안 v{n}", {"round": n})
+        yield say(self.name, ctx, f"draft v{n}", {"round": n})
 
 
 class Critic(BaseAgent):
     @override
     async def _run_async_impl(self, ctx: InvocationContext) -> AsyncGenerator[Event, None]:
         ok = ctx.session.state.get("round", 0) >= 2
-        yield say(self.name, ctx, "승인" if ok else "수정 필요", {"approved": ok})
+        yield say(self.name, ctx, "approved" if ok else "needs revision", {"approved": ok})
 
 
 class ReviewLoop(BaseAgent):
@@ -79,16 +79,16 @@ class ReviewLoop(BaseAgent):
 
 
 async def demo_custom() -> None:
-    section("custom: BaseAgent 상속 + _run_async_impl (슬라이드 192)")
+    section("custom: subclass BaseAgent + _run_async_impl (slide 192)")
     loop = ReviewLoop(name="review_loop", sub_agents=[Writer(name="writer"), Critic(name="critic")])
-    _, _, session = await run_turn(loop, "보고서 써 줘")
-    print(f"  최종 state: {dict(session.state)}")
-    print("  → 하위 에이전트 이벤트를 async for로 받아 그대로 yield, state를 보고 반복을 멈춘다")
+    _, _, session = await run_turn(loop, "Write a report")
+    print(f"  final state: {dict(session.state)}")
+    print("  → receives sub-agent events with async for and yields them as-is; stops looping based on state")
 
 
 # ---------------------------------------------------------------- callback (193)
 calls: list[str] = []
-CACHE = {"서울 날씨": "캐시: 맑음 21도"}
+CACHE = {"Seoul weather": "cache: sunny, 21°C"}
 
 
 class LogPlugin(BasePlugin):
@@ -97,40 +97,40 @@ class LogPlugin(BasePlugin):
         return None
 
 
-def log_call(callback_context, llm_request):  # sync 콜백
+def log_call(callback_context, llm_request):  # sync callback
     calls.append("log_call")
-    return None  # 그대로 진행
+    return None  # proceed as is
 
 
-async def load_cache(callback_context, llm_request):  # async 콜백
+async def load_cache(callback_context, llm_request):  # async callback
     calls.append("load_cache")
-    await asyncio.sleep(0.01)  # 캐시 조회 I/O
+    await asyncio.sleep(0.01)  # cache lookup I/O
     question = llm_request.contents[-1].parts[0].text
     hit = CACHE.get(question)
     return LlmResponse(content=types.Content(role="model", parts=[types.Part(text=hit)])) if hit else None
 
 
-def stand_in_model(callback_context, llm_request):  # LLM 대신 (실습용)
+def stand_in_model(callback_context, llm_request):  # stands in for the LLM (lab only)
     calls.append("stand_in_model")
-    return LlmResponse(content=types.Content(role="model", parts=[types.Part(text="(모델이 답했을 자리)")]))
+    return LlmResponse(content=types.Content(role="model", parts=[types.Part(text="(the model would have answered here)")]))
 
 
 async def demo_callback() -> None:
-    section("callback: 함수를 값으로 넘겨 동작 끼워 넣기 (슬라이드 193)")
+    section("callback: passing functions as values to plug in behavior (slide 193)")
     agent = LlmAgent(name="assistant", model=MODEL,
                      before_model_callback=[log_call, load_cache, stand_in_model])
     runner = Runner(agent=agent, app_name="cb", session_service=InMemorySessionService(),
                     plugins=[LogPlugin(name="log_plugin")])
-    for q in ("서울 날씨", "부산 날씨"):
+    for q in ("Seoul weather", "Busan weather"):
         calls.clear()
         await run_turn(agent, q, runner=runner, app_name="cb")
-        print(f"    호출 순서: {' → '.join(calls)}")
-    print("  → 플러그인 먼저, 리스트는 앞부터, 처음 값을 돌려준 콜백에서 멈춘다 (sync · async 섞어도 됨)")
+        print(f"    call order: {' → '.join(calls)}")
+    print("  → plugins first, lists from the front, stops at the first callback that returns a value (sync · async can be mixed)")
 
 
 # ---------------------------------------------------------------- decorator (194)
 def timed_ok(func):
-    @functools.wraps(func)  # 이름 · docstring · 시그니처 보존
+    @functools.wraps(func)  # preserves name · docstring · signature
     async def wrapper(*args, **kwargs):
         start = time.perf_counter()
         try:
@@ -140,20 +140,20 @@ def timed_ok(func):
     return wrapper
 
 
-def timed_bad(func):  # wraps 없음
+def timed_bad(func):  # no wraps
     async def wrapper(*args, **kwargs):
         return await func(*args, **kwargs)
     return wrapper
 
 
 async def get_weather(city: str) -> dict:
-    """도시의 날씨를 조회한다."""
+    """Looks up the weather of a city."""
     await asyncio.sleep(0.02)
     return {"status": "success", "city": city, "temp": 21}
 
 
 def save_note(text: str, tool_context: ToolContext) -> dict:
-    """메모를 세션 상태에 저장한다."""
+    """Saves a note to the session state."""
     tool_context.state["note"] = text
     return {"status": "success"}
 
@@ -165,17 +165,17 @@ def brief(func) -> str:
 
 
 async def demo_decorator() -> None:
-    section("decorator: 함수를 감싸고 들여다보기 (슬라이드 194)")
-    print(f"  wraps 있음: {brief(timed_ok(get_weather))}")
-    print(f"  wraps 없음: {brief(timed_bad(get_weather))}")
-    print(f"  ToolContext 인자: {brief(save_note)}  ← tool_context는 LLM에게 안 보인다")
+    section("decorator: wrapping and inspecting functions (slide 194)")
+    print(f"  with wraps   : {brief(timed_ok(get_weather))}")
+    print(f"  without wraps: {brief(timed_bad(get_weather))}")
+    print(f"  ToolContext arg: {brief(save_note)}  ← tool_context is not visible to the LLM")
     agent = LlmAgent(name="assistant", model=MODEL, tools=[timed_ok(get_weather), save_note],
                      before_model_callback=scripted_model([
-                         ("get_weather", {"city": "서울"}),
-                         ("save_note", {"text": "서울 21도"}),
-                         "메모까지 저장했습니다."]))
-    _, _, session = await run_turn(agent, "서울 날씨 보고 메모해 줘")
-    print(f"  세션 state: {json.dumps(dict(session.state), ensure_ascii=False)}  ← ADK가 주입한 tool_context로 저장")
+                         ("get_weather", {"city": "Seoul"}),
+                         ("save_note", {"text": "Seoul 21°C"}),
+                         "Saved the note as well."]))
+    _, _, session = await run_turn(agent, "Check the weather in Seoul and make a note")
+    print(f"  session state: {json.dumps(dict(session.state), ensure_ascii=False)}  ← saved via the tool_context ADK injected")
 
 
 DEMOS = {"model": demo_model, "custom": demo_custom, "callback": demo_callback, "decorator": demo_decorator}
@@ -186,7 +186,7 @@ def main() -> None:
     names = list(DEMOS) if which == "all" else [which]
     for n in names:
         if n not in DEMOS:
-            sys.exit(f"알 수 없는 항목: {n} (가능: {', '.join(DEMOS)}, all)")
+            sys.exit(f"Unknown item: {n} (available: {', '.join(DEMOS)}, all)")
         r = DEMOS[n]()
         if asyncio.iscoroutine(r):
             asyncio.run(r)

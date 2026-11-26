@@ -1,6 +1,6 @@
-"""강의노트 Part 9 슬라이드 103: 코드 ④ back-edge 루프 (생성 → 평가 → 수정, LLM 없음).
+"""Lecture Notes Part 9, slide 103: Code ④ back-edge loop (generate → evaluate → revise, no LLM).
 
-순환은 자동 제한이 없다 → 종료 조건(critic 의 DONE 라우트)이 필수.
+Cycles have no automatic limit → an exit condition (critic's DONE route) is required.
 """
 from google.adk import Event, Workflow
 

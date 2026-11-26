@@ -1,4 +1,4 @@
-"""실습 공통 설정: 모델 이름과 .env 로딩."""
+"""Shared lab settings: model name and .env loading."""
 import os
 from pathlib import Path
 
@@ -16,12 +16,12 @@ else:
     os.environ.pop("GOOGLE_CLOUD_PROJECT", None)
     os.environ.pop("GOOGLE_CLOUD_LOCATION", None)
 
-# 슬라이드와 adk.dev 퀵스타트가 사용하는 별칭. 운영에서는 버전 고정을 권장.
+# Alias used by the slides and the adk.dev quickstart. Pinning a version is recommended in production.
 MODEL = os.getenv("ADK_MODEL", "gemini-3.8-flash")
 
 
 def has_llm_credentials() -> bool:
-    """Gemini 호출에 필요한 인증 정보가 있는지 확인한다."""
+    """Checks whether the credentials needed to call Gemini are available."""
     if os.getenv("GOOGLE_GENAI_USE_VERTEXAI", "").upper() in ("TRUE", "1"):
         return bool(os.getenv("GOOGLE_CLOUD_PROJECT"))
     key = os.getenv("GOOGLE_API_KEY", "")

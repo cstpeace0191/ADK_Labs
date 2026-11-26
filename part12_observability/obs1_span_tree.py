@@ -1,9 +1,9 @@
-"""obs1 — ADK가 만드는 span 트리와 GenAI 속성 (강의노트 Part 12 슬라이드 133–135). 🟢 LLM 없이 실행.
+"""obs1 — The span tree and GenAI attributes that ADK creates (Lecture Notes Part 12, slides 133–135). 🟢 Runs without an LLM.
 
-실행: python obs1_span_tree.py [tree|attrs|legacy|all]
-  tree   : 한 턴(모델 → 도구 → 모델)의 span 트리와 막대 그래프
-  attrs  : 각 span의 gen_ai.* 속성 (OpenTelemetry GenAI 의미 규약)
-  legacy : ADK_TELEMETRY_SCHEMA_VERSION_OPT_IN=1(레거시 형식)과 span 이름 비교
+Run: python obs1_span_tree.py [tree|attrs|legacy|all]
+  tree   : span tree and bar chart of one turn (model → tool → model)
+  attrs  : gen_ai.* attributes of each span (OpenTelemetry GenAI semantic conventions)
+  legacy : compares span names with ADK_TELEMETRY_SCHEMA_VERSION_OPT_IN=1 (legacy format)
 """
 import asyncio
 import os
@@ -13,37 +13,37 @@ import sys
 import _path  # noqa: F401
 from _obs import install_telemetry, print_span_tree, run_turn, section, trace_ids, weather_agent
 
-SPAN_EXPORTER, _ = install_telemetry()   # ← ADK를 실행하기 전에 provider부터 등록
+SPAN_EXPORTER, _ = install_telemetry()   # ← register the provider before running ADK
 
 
 async def one_turn():
     SPAN_EXPORTER.clear()
-    await run_turn(weather_agent(), "서울 날씨 알려줘")
+    await run_turn(weather_agent(), "Tell me the weather in Seoul")
     return SPAN_EXPORTER.get_finished_spans()
 
 
 def tree():
-    section("tree: 한 턴의 span 트리 (google-adk 기본 형식 = 스키마 v2)")
+    section("tree: span tree of one turn (google-adk default format = schema v2)")
     spans = asyncio.run(one_turn())
     print_span_tree(spans)
-    print(f"\n  span {len(spans)}개 · trace_id {len(trace_ids(spans))}개 → 한 요청 = trace 하나")
-    print("  span 이름 = '{gen_ai.operation.name} {대상}' — invoke_workflow > invoke_agent > generate_content / execute_tool")
+    print(f"\n  {len(spans)} spans · {len(trace_ids(spans))} trace_id(s) → one request = one trace")
+    print("  span name = '{gen_ai.operation.name} {target}' — invoke_workflow > invoke_agent > generate_content / execute_tool")
 
 
 def attrs():
-    section("attrs: span 속성 (gen_ai.* = GenAI 의미 규약, gcp.vertex.agent.* = ADK 이벤트 연결용)")
+    section("attrs: span attributes (gen_ai.* = GenAI semantic conventions, gcp.vertex.agent.* = for linking ADK events)")
     spans = asyncio.run(one_turn())
     print_span_tree(spans, attrs=["gen_ai.", "gcp.vertex.agent."], width=60)
     llm = [s for s in spans if s.name.startswith("generate_content")]
     inp = sum(s.attributes.get("gen_ai.usage.input_tokens", 0) for s in llm)
     out = sum(s.attributes.get("gen_ai.usage.output_tokens", 0) for s in llm)
-    print(f"\n  모델 호출 {len(llm)}번 · 입력 토큰 합 {inp} · 출력 토큰 합 {out}  ← 비용 계산의 출발점")
+    print(f"\n  {len(llm)} model calls · total input tokens {inp} · total output tokens {out}  ← the starting point for cost calculation")
     has_content = any(k in s.attributes for s in spans for k in ("gen_ai.input.messages", "gen_ai.tool.call.arguments"))
-    print(f"  프롬프트·도구 인자 같은 '내용' 속성이 있는가? {has_content}  (기본은 기록 안 함 → obs2)")
+    print(f"  Are there 'content' attributes such as prompts and tool args? {has_content}  (not recorded by default → obs2)")
 
 
 def legacy():
-    section("legacy: 스키마 v1(레거시)과 v2(기본) span 이름 비교")
+    section("legacy: comparing span names of schema v1 (legacy) and v2 (default)")
     if os.getenv("_OBS_CHILD"):
         spans = asyncio.run(one_turn())
         print_span_tree(spans)
@@ -54,8 +54,8 @@ def legacy():
         out = subprocess.run([sys.executable, __file__, "legacy"], env=env, capture_output=True, text=True,
                              encoding="utf-8").stdout
         print("\n".join(line for line in out.splitlines() if "|" in line))
-    print("\n  v1: invocation > invoke_agent > call_llm > generate_content (2.6.3 등 이전 버전과 같은 모양)")
-    print("  v2: invoke_workflow > invoke_agent > generate_content — OTel GenAI 규약에 맞춰 call_llm이 빠졌다")
+    print("\n  v1: invocation > invoke_agent > call_llm > generate_content (same shape as earlier versions such as 2.6.3)")
+    print("  v2: invoke_workflow > invoke_agent > generate_content — call_llm was dropped to follow the OTel GenAI conventions")
 
 
 ITEMS = {"tree": tree, "attrs": attrs, "legacy": legacy}

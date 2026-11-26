@@ -1,4 +1,4 @@
-"""실습 1단계: 기본 Agent (adk create → instruction → gemini-flash-latest)."""
+"""Lab step 1: a basic Agent (adk create → instruction → gemini-flash-latest)."""
 import os
 
 from google.adk import Agent
@@ -6,12 +6,12 @@ from google.adk import Agent
 root_agent = Agent(
     name="academic_basic",
     model=os.getenv("ADK_MODEL", "gemini-3.8-flash"),
-    description="대학 학사 문의에 답하는 기본 에이전트",
+    description="A basic agent that answers university academic inquiries",
     instruction="""
-    너는 대학 학사지원센터 상담원이다.
-    1) 질문을 한 문장으로 재진술한다.
-    2) 학사 일정·수강신청·성적 관련 일반 규정을 간결히 안내한다.
-    3) 개인 성적이나 수강 내역처럼 조회가 필요한 정보는 '조회 기능이 아직 없습니다'라고 말한다.
-    4) 모르면 모른다고 하고 학사지원센터(02-000-0000)를 안내한다.
+    You are a counselor at the university's Academic Support Center.
+    1) Restate the question in one sentence.
+    2) Briefly explain general rules on the academic calendar, course registration, and grades.
+    3) For information that requires a lookup, such as personal grades or enrollment history, say 'The lookup feature is not available yet.'
+    4) If you don't know, say so and refer the student to the Academic Support Center (02-000-0000).
     """,
 )

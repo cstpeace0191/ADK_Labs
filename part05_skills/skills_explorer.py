@@ -1,13 +1,13 @@
-"""강의노트 Part 5 Skills for ADK Agents (슬라이드 63~67): google.adk.skills 를 LLM 없이 직접 써 본다 (🟢 키 불필요).
+"""Lecture Notes Part 5 Skills for ADK Agents (slides 63-67): use google.adk.skills directly, without an LLM (🟢 no key needed).
 
-실행: python skills_explorer.py [load|validate|toolset|coding|all]   (기본 all)
-  load     : L1 list_skills_in_dir → L2/L3 load_skill_from_dir → <available_skills> XML (슬라이드 64~65)
-  validate : 로드 시점 검증 — 폴더 이름≠name, 대문자 name, SKILL.md 없음, description 1,024자 초과 (슬라이드 65)
-  toolset  : SkillToolset 이 모델에 주는 도구 — 활성화 전/후 (adk_additional_tools 동적 노출, 슬라이드 66~67)
-  coding   : 코딩 에이전트용 스킬(~/.agents/skills 등)도 같은 SKILL.md 형식이라 ADK 로더로 읽힌다 (슬라이드 62·72)
+Run: python skills_explorer.py [load|validate|toolset|coding|all]   (default: all)
+  load     : L1 list_skills_in_dir → L2/L3 load_skill_from_dir → <available_skills> XML (slides 64-65)
+  validate : load-time validation — folder name ≠ name, uppercase name, missing SKILL.md, description over 1,024 chars (slide 65)
+  toolset  : tools SkillToolset gives the model — before/after activation (dynamic adk_additional_tools exposure, slides 66-67)
+  coding   : skills for coding agents (~/.agents/skills, etc.) use the same SKILL.md format, so the ADK loader reads them (slides 62 · 72)
 
-버전 메모: 실습 환경 google-adk 2.6.3 기준. 최신(2.14)에만 있는 이름(load_skills_from_dir, unload_skill,
-discovery_mode, lifecycle_config)은 있으면 쓰고, 없으면 '없음'으로 표시한다.
+Version note: based on the lab environment google-adk 2.6.3. Names that exist only in the latest version (2.14) (load_skills_from_dir,
+unload_skill, discovery_mode, lifecycle_config) are used if present, otherwise shown as 'missing'.
 """
 import asyncio
 import os
@@ -17,7 +17,7 @@ import tempfile
 import textwrap
 from types import SimpleNamespace
 
-import _path  # noqa: F401  (루트 경로 + .env)
+import _path  # noqa: F401  (root path + .env)
 import google.adk
 from google.adk import skills as adk_skills
 from google.adk.skills import list_skills_in_dir, load_skill_from_dir
@@ -32,15 +32,15 @@ def line(title: str) -> None:
 
 # ------------------------------------------------------------------ load
 def demo_load() -> None:
-    line("L1: list_skills_in_dir — frontmatter 만 읽는다")
+    line("L1: list_skills_in_dir — reads only the frontmatter")
     metas = list_skills_in_dir(SKILLS_DIR)
     for skill_id, fm in metas.items():
-        print(f"  {skill_id}: name={fm.name!r}, description {len(fm.description)}자, metadata={fm.metadata}")
+        print(f"  {skill_id}: name={fm.name!r}, description {len(fm.description)} chars, metadata={fm.metadata}")
 
-    line("L2 + L3: load_skill_from_dir — 본문과 리소스까지 Skill 객체로")
+    line("L2 + L3: load_skill_from_dir — body and resources into a Skill object")
     skill = load_skill_from_dir(SKILLS_DIR / "weather-report")
     print(f"  name          : {skill.name}")
-    print(f"  instructions  : {len(skill.instructions)}자 (L2, load_skill 때 모델에 들어감)")
+    print(f"  instructions  : {len(skill.instructions)} chars (L2, sent to the model on load_skill)")
     res = skill.resources
     print(f"  references/   : {res.list_references()}")
     print(f"  assets/       : {res.list_assets()}")
@@ -48,16 +48,16 @@ def demo_load() -> None:
     first_ref = res.list_references()[0]
     print(f"  get_reference({first_ref!r}) → {res.get_reference(first_ref)[:60]!r}...")
 
-    line("L1 목록을 모델에 보여 줄 때의 모양: <available_skills> XML")
+    line("How the L1 list is shown to the model: <available_skills> XML")
     try:
         from google.adk.skills.prompt import format_skills_as_xml
         print(textwrap.indent(format_skills_as_xml([skill.frontmatter]), "  "))
     except ImportError:
-        print("  (이 버전에는 format_skills_as_xml 이 없음)")
+        print("  (format_skills_as_xml is not available in this version)")
 
-    print("\n  버전별 공개 API:", len(adk_skills.__all__), "개 (2.6.3 = 10, 2.14.0 = 16)")
+    print("\n  Public API by version:", len(adk_skills.__all__), "names (2.6.3 = 10, 2.14.0 = 16)")
     for name in ("load_skills_from_dir", "load_skill_from_dir_async"):
-        print(f"   - {name}: {'있음' if hasattr(adk_skills, name) else '없음 (최신 버전 기능)'}")
+        print(f"   - {name}: {'present' if hasattr(adk_skills, name) else 'missing (latest-version feature)'}")
 
 
 # ------------------------------------------------------------------ validate
@@ -65,18 +65,18 @@ def _make_skill(root: pathlib.Path, folder: str, frontmatter: str | None) -> pat
     d = root / folder
     d.mkdir(parents=True)
     if frontmatter is not None:
-        (d / "SKILL.md").write_text(f"---\n{frontmatter}\n---\n본문 지시문\n", encoding="utf-8")
+        (d / "SKILL.md").write_text(f"---\n{frontmatter}\n---\nBody instructions\n", encoding="utf-8")
     return d
 
 
 def demo_validate() -> None:
-    line("로드 시점 검증: 잘못된 스킬은 에이전트 시작 전에 실패한다")
+    line("Load-time validation: an invalid skill fails before the agent starts")
     cases = [
-        ("정상", "good-skill", "name: good-skill\ndescription: 정상 스킬"),
-        ("폴더 이름 ≠ name", "weather", "name: weather-report\ndescription: 이름 불일치"),
-        ("name 에 대문자·밑줄", "Weather_Report", "name: Weather_Report\ndescription: kebab-case 위반"),
-        ("SKILL.md 없음", "empty-skill", None),
-        ("description 1,024자 초과", "long-skill", "name: long-skill\ndescription: " + "가" * 1025),
+        ("Valid", "good-skill", "name: good-skill\ndescription: A valid skill"),
+        ("Folder name ≠ name", "weather", "name: weather-report\ndescription: Name mismatch"),
+        ("Uppercase/underscore", "Weather_Report", "name: Weather_Report\ndescription: Violates kebab-case"),
+        ("Missing SKILL.md", "empty-skill", None),
+        ("Description > 1,024 chars", "long-skill", "name: long-skill\ndescription: " + "x" * 1025),
     ]
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
@@ -84,9 +84,9 @@ def demo_validate() -> None:
             d = _make_skill(root, folder, fm)
             try:
                 s = load_skill_from_dir(d)
-                print(f"  ✔ {label:<22} → 로드 성공: {s.name}")
-            except Exception as e:  # noqa: BLE001  (교육용: 예외 종류와 메시지를 그대로 보여 준다)
-                if hasattr(e, "errors"):  # pydantic ValidationError: 어느 필드가 왜 틀렸는지
+                print(f"  ✔ {label:<22} → loaded: {s.name}")
+            except Exception as e:  # noqa: BLE001  (for teaching: show the exception type and message as-is)
+                if hasattr(e, "errors"):  # pydantic ValidationError: which field is wrong and why
                     err = e.errors()[0]
                     msg = f"{'.'.join(map(str, err['loc']))}: {err['msg']}"[:90]
                 else:
@@ -96,57 +96,57 @@ def demo_validate() -> None:
 
 # ------------------------------------------------------------------ toolset
 async def demo_toolset() -> None:
-    line("SkillToolset 이 모델에 주는 도구: 활성화 전 → 후")
+    line("Tools SkillToolset gives the model: before → after activation")
     sys.path.insert(0, str(HERE))
-    from skills_agent.agent import root_agent, skills as toolset  # 실습 에이전트의 SkillToolset 그대로
+    from skills_agent.agent import root_agent, skills as toolset  # the lab agent's SkillToolset as-is
 
     before = await toolset.get_tools(None)
-    print(f"  활성화 전 : {[t.name for t in before]}")
+    print(f"  Before activation: {[t.name for t in before]}")
 
-    # load_skill 이 하는 일: State 의 _adk_activated_skill_<에이전트 이름> 에 스킬 이름을 기록
+    # What load_skill does: records the skill name in State under _adk_activated_skill_<agent name>
     key = f"_adk_activated_skill_{root_agent.name}"
     ctx = SimpleNamespace(agent_name=root_agent.name, invocation_id="demo-1",
                           state={key: ["weather-report"]})
     after = await toolset.get_tools(ctx)
-    print(f"  State[{key!r}] = ['weather-report'] 일 때")
-    print(f"  활성화 후 : {[t.name for t in after]}")
-    print("  → get_weather 는 SKILL.md 의 metadata.adk_additional_tools 에 적혀 있어서, 스킬 활성화 뒤에만 노출된다")
-    print("    (metadata 에서 빼면 모델은 get_weather 를 보지 못하고 날씨를 지어낸다)")
+    print(f"  State[{key!r}] = ['weather-report']")
+    print(f"  After activation : {[t.name for t in after]}")
+    print("  → get_weather is listed in SKILL.md metadata.adk_additional_tools, so it is exposed only after the skill is activated")
+    print("    (remove it from metadata and the model cannot see get_weather and makes up the weather)")
 
     names = {t.name for t in after}
     for n in ("search_skills", "unload_skill"):
-        note = "registry= 를 줄 때만" if n == "search_skills" else "2.14 이후"
-        print(f"  {n:<14}: {'있음' if n in names else '없음'} ({note})")
+        note = "only when registry= is given" if n == "search_skills" else "2.14 and later"
+        print(f"  {n:<14}: {'present' if n in names else 'missing'} ({note})")
     import inspect
     params = inspect.signature(type(toolset).__init__).parameters
     for p in ("discovery_mode", "lifecycle_config"):
-        print(f"  SkillToolset({p}=…): {'지원' if p in params else '미지원 — 최신(2.14) 기능'}")
+        print(f"  SkillToolset({p}=…): {'supported' if p in params else 'not supported — latest (2.14) feature'}")
 
 
 # ------------------------------------------------------------------ coding agents' skills
 def demo_coding() -> None:
-    line("코딩 에이전트용 스킬도 같은 SKILL.md 형식 → ADK 로더로 읽힌다")
+    line("Skills for coding agents use the same SKILL.md format → the ADK loader reads them")
     import logging
-    logging.getLogger().setLevel(logging.ERROR)  # SKILL.md 없는 폴더는 경고 후 건너뛴다(조용히)
+    logging.getLogger().setLevel(logging.ERROR)  # folders without SKILL.md are skipped with a warning (silenced)
     home = pathlib.Path.home()
     places = {
-        "정본 (npx skills -g)": home / ".agents" / "skills",
+        "Canonical (npx skills -g)": home / ".agents" / "skills",
         "Claude Code": home / ".claude" / "skills",
         "Antigravity (App·IDE)": home / ".gemini" / "config" / "skills",
         "Antigravity CLI": home / ".gemini" / "antigravity-cli" / "skills",
     }
     for label, path in places.items():
         if not path.is_dir():
-            print(f"  {label:<22} {path}  (없음)")
+            print(f"  {label:<22} {path}  (not found)")
             continue
         try:
             metas = list_skills_in_dir(path)
         except Exception as e:  # noqa: BLE001
-            print(f"  {label:<22} {path}  읽기 실패: {type(e).__name__}: {e}")
+            print(f"  {label:<22} {path}  read failed: {type(e).__name__}: {e}")
             continue
         adk = sorted(k for k in metas if k.startswith("google-agents-cli"))
-        print(f"  {label:<22} {path}  스킬 {len(metas)}개, 그중 google-agents-cli-* {len(adk)}개")
-    print("  설치: uvx google-agents-cli setup  (자세히: part13_agents_cli/coding_with_ai/README-KR.md)")
+        print(f"  {label:<22} {path}  {len(metas)} skills, of which {len(adk)} are google-agents-cli-*")
+    print("  Install: uvx google-agents-cli setup  (details: part13_agents_cli/coding_with_ai/README-EN.md)")
 
 
 def main() -> None:

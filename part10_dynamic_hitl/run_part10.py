@@ -1,6 +1,6 @@
-"""part10 Dynamic · HITL · Retry 실습 러너 (모두 LLM 없이 실행된다).
+"""part10 Dynamic · HITL · Retry lab runner (everything runs without an LLM).
 
-실행: python run_part10.py [dynamic|parallel|hitl|feedback|gate|retry|all]
+Run: python run_part10.py [dynamic|parallel|hitl|feedback|gate|retry|all]
 """
 import asyncio
 import logging
@@ -9,7 +9,7 @@ import sys
 import _path  # noqa: F401
 from common.runner_util import Session
 
-logging.getLogger("google_adk").setLevel(logging.ERROR)  # 재시도 traceback 로그 숨김
+logging.getLogger("google_adk").setLevel(logging.ERROR)  # hide retry traceback logs
 
 
 async def demo_dynamic():
@@ -26,21 +26,21 @@ async def demo_parallel():
 async def demo_hitl():
     from hitl_workflow.agent import root_agent
     chat = Session(root_agent, app_name="hitl", verbose=False)
-    r = await chat.send("시작")
-    # ... 프로세스가 종료되고 며칠 뒤 사람이 답해도 세션에 기록이 남아 있으면 재개된다
+    r = await chat.send("start")
+    # ... even if the process exits and a human answers days later, it resumes as long as the session record remains
     await chat.resume_input(r.pending, "21")
 
 
 async def demo_feedback():
     from feedback_workflow.agent import root_agent
     chat = Session(root_agent, app_name="fb", verbose=False)
-    r = await chat.send("서울")
-    await chat.resume_input(r.pending, {"liked": ["고궁 산책", "한강 자전거"], "comment": "오전 위주로"})
+    r = await chat.send("Seoul")
+    await chat.resume_input(r.pending, {"liked": ["Palace walk", "Han River bike ride"], "comment": "mostly mornings"})
 
 
 async def demo_gate():
     from approval_gate.agent import root_agent
-    for decision in ({"approve": True, "note": "단골 고객"}, {"approve": False, "note": "정책 위반"}):
+    for decision in ({"approve": True, "note": "regular customer"}, {"approve": False, "note": "policy violation"}):
         chat = Session(root_agent, app_name="gate", verbose=False)
         r = await chat.send("ORD-777")
         await chat.resume_input(r.pending, decision)
@@ -49,8 +49,8 @@ async def demo_gate():
 
 async def demo_retry():
     from retry_workflow.agent import root_agent
-    r = await Session(root_agent, app_name="retry", verbose=False).send("부산")
-    assert "3회차 성공" in r.final_text
+    r = await Session(root_agent, app_name="retry", verbose=False).send("Busan")
+    assert "succeeded on attempt 3" in r.final_text
 
 
 DEMOS = {"dynamic": demo_dynamic, "parallel": demo_parallel, "hitl": demo_hitl,

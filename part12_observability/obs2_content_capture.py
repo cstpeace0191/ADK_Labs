@@ -1,10 +1,10 @@
-"""obs2 — 내용(프롬프트·응답·도구 인자) 기록과 개인정보 (강의노트 Part 12 슬라이드 138). 🟢 LLM 없이 실행.
+"""obs2 — Recording content (prompts · responses · tool args) and personal data (Lecture Notes Part 12, slide 138). 🟢 Runs without an LLM.
 
-실행: python obs2_content_capture.py [modes|pii|all]
-  modes : OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT 값별로 span에 어떤 '내용' 속성이 붙는지 비교
-  pii   : 사용자가 학번을 입력했을 때 그 값이 span으로 새는지 모드별로 검사
+Run: python obs2_content_capture.py [modes|pii|all]
+  modes : compares which 'content' attributes are attached to spans for each OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT value
+  pii   : checks, per mode, whether a student ID entered by the user leaks into spans
 
-환경 변수는 ADK가 실행될 때 한 번 읽히므로, 모드마다 자식 프로세스를 새로 띄운다.
+Environment variables are read once when ADK starts, so a new child process is launched for each mode.
 """
 import asyncio
 import json
@@ -18,12 +18,12 @@ from _obs import section
 CONTENT_KEYS = ("gen_ai.input.messages", "gen_ai.output.messages", "gen_ai.system_instructions",
                 "gen_ai.tool.call.arguments", "gen_ai.tool.call.result")
 PII = "20261234"
-QUESTION = f"제 학번은 {PII}이에요. 서울 날씨 알려줘"
+QUESTION = f"My student ID is {PII}. Tell me the weather in Seoul"
 MODES = ["", "NO_CONTENT", "EVENT_ONLY", "SPAN_ONLY", "SPAN_AND_EVENT"]
 
 
 def child() -> None:
-    """자식 프로세스: 한 턴 실행 후 span 속성 요약을 JSON으로 출력."""
+    """Child process: runs one turn and prints a summary of span attributes as JSON."""
     from _obs import install_telemetry, run_turn, weather_agent
     exporter, _ = install_telemetry()
     asyncio.run(run_turn(weather_agent(), QUESTION, show=False))
@@ -59,24 +59,24 @@ def results() -> dict[str, dict]:
 
 
 def modes() -> None:
-    section("modes: 캡처 모드별로 span에 붙는 내용 속성")
+    section("modes: content attributes attached to spans per capture mode")
     for m, r in results().items():
-        label = m or "(설정 안 함)"
-        print(f"  {label:<15} → {', '.join(k.replace('gen_ai.', '') for k in r['found']) or '내용 없음 (메타데이터만)'}")
-    print("\n  기본값(비움 = NO_CONTENT): 모델·토큰·도구 이름만 남고 대화 내용은 남지 않는다")
-    print("  EVENT_ONLY(true도 같은 뜻): 내용은 span이 아니라 로그 이벤트로만 나간다 (LoggerProvider 필요)")
+        label = m or "(not set)"
+        print(f"  {label:<15} → {', '.join(k.replace('gen_ai.', '') for k in r['found']) or 'no content (metadata only)'}")
+    print("\n  Default (empty = NO_CONTENT): only model · tokens · tool names remain; conversation content is not kept")
+    print("  EVENT_ONLY (true means the same): content goes out only as log events, not on spans (requires a LoggerProvider)")
     sample = results()["SPAN_ONLY"]["sample"]
-    print(f"  SPAN_ONLY 예: gen_ai.input.messages = {sample}…")
+    print(f"  SPAN_ONLY example: gen_ai.input.messages = {sample}…")
 
 
 def pii() -> None:
-    section(f"pii: 사용자가 학번({PII})을 입력했을 때 span으로 새는가?")
+    section(f"pii: does the student ID ({PII}) entered by the user leak into spans?")
     for m, r in results().items():
-        label = m or "(설정 안 함)"
-        status = f"유출 ✗ ({', '.join(sorted(set(r['leak'])))})" if r["leak"] else "안전 ✓"
+        label = m or "(not set)"
+        status = f"leaked ✗ ({', '.join(sorted(set(r['leak'])))})" if r["leak"] else "safe ✓"
         print(f"  {label:<15} → {status}")
-    print("\n  운영 원칙: 기본은 NO_CONTENT. 내용이 꼭 필요하면 접근이 통제된 별도 저장소로 보내고")
-    print("  입력 단계에서 개인정보를 막는다 (Part 7 콜백 가드레일, Part 14 실습 3단계)")
+    print("\n  Operating principle: NO_CONTENT by default. If content is truly needed, send it to a separate access-controlled store")
+    print("  and block personal data at the input stage (Part 7 callback guardrails, Part 14 Lab step 3)")
 
 
 ITEMS = {"modes": modes, "pii": pii}

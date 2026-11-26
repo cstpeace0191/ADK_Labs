@@ -1,7 +1,7 @@
-"""강의노트 Part 4 슬라이드 55: Planner = 모델 thinking 설정 (계획 엔진이 아니다).
+"""Lecture Notes Part 4, slide 55: Planner = the model's thinking settings (not a planning engine).
 
-- BuiltInPlanner : 모델의 thinking 기능 설정 (thinking_level 또는 thinking_budget 중 하나만)
-- PlanReActPlanner: /*PLANNING*/ /*ACTION*/ 태그 출력을 유도
+- BuiltInPlanner : configures the model's thinking feature (only one of thinking_level or thinking_budget)
+- PlanReActPlanner: prompts the model to output /*PLANNING*/ /*ACTION*/ tags
 """
 import os
 
@@ -14,20 +14,21 @@ MODEL = os.getenv("ADK_MODEL", "gemini-3.8-flash")
 thinking_agent = Agent(
     name="thinker",
     model=MODEL,
-    instruction="단계적으로 생각한 뒤 결론만 간결히 답하라.",
+    instruction="Think step by step, then answer concisely with only the conclusion.",
     planner=BuiltInPlanner(
         thinking_config=types.ThinkingConfig(
             include_thoughts=True,
-            thinking_level="low",  # minimal | low | medium | high  (thinking_budget과 동시 사용 금지)
+            thinking_level="low",  # minimal | low | medium | high  (do not use together with thinking_budget)
         )),
 )
 
 react_agent = Agent(
     name="reactor",
     model=MODEL,
-    instruction="계획을 세우고 답하라.",
+    instruction="Make a plan, then answer.",
     planner=PlanReActPlanner(),
 )
 
-# adk web 에서는 thinker 를 기본으로 노출
+# adk web exposes thinker by default
 root_agent = thinking_agent
+#root_agent = react_agent

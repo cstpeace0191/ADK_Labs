@@ -1,7 +1,7 @@
-"""야외 활동 판단 (결정론적 코드: 같은 입력이면 항상 같은 결과).
+"""Outdoor activity decision (deterministic code: the same input always gives the same result).
 
-사용: python outdoor_rule.py --condition 맑음 --temp 18
-출력: {"condition": "맑음", "temp": 18.0, "verdict": "가능", "reason": "..."}
+Usage : python outdoor_rule.py --condition Sunny --temp 18
+Output: {"condition": "Sunny", "temp": 18.0, "verdict": "Allowed", "reason": "..."}
 """
 import argparse
 import json
@@ -12,18 +12,19 @@ parser.add_argument("--temp", required=True)
 a = parser.parse_args()
 
 temp = float(str(a.temp).replace("°C", "").strip())
+cond = a.condition.lower()
 if temp >= 33:
-    verdict, reason = "불가", "폭염(33°C 이상)"
+    verdict, reason = "Not allowed", "Heat wave (33°C or above)"
 elif temp <= -10:
-    verdict, reason = "불가", "한파(-10°C 이하)"
-elif any(w in a.condition for w in ("비", "눈", "뇌우")):
-    verdict, reason = "불가", f"강수({a.condition})"
-elif "흐림" in a.condition:
-    verdict, reason = "주의", "흐림"
-elif any(w in a.condition for w in ("맑음", "구름 조금")):
-    verdict, reason = "가능", a.condition
+    verdict, reason = "Not allowed", "Cold wave (-10°C or below)"
+elif any(w in cond for w in ("rain", "snow", "thunderstorm")):
+    verdict, reason = "Not allowed", f"Precipitation ({a.condition})"
+elif "cloudy" in cond and "partly" not in cond:
+    verdict, reason = "Caution", "Cloudy"
+elif any(w in cond for w in ("sunny", "clear", "partly cloudy")):
+    verdict, reason = "Allowed", a.condition
 else:
-    verdict, reason = "판단 보류", f"기준에 없는 날씨({a.condition})"
+    verdict, reason = "Undetermined", f"Weather not covered by the rules ({a.condition})"
 
 print(json.dumps({"condition": a.condition, "temp": temp, "verdict": verdict, "reason": reason},
                  ensure_ascii=False))

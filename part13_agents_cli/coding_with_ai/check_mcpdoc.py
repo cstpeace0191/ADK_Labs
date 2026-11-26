@@ -1,10 +1,10 @@
-"""ADK Docs MCP 서버(mcpdoc)를 직접 띄워 코딩 에이전트가 받는 도구를 확인한다.
+"""Starts the ADK Docs MCP server (mcpdoc) directly to check the tools a coding agent receives.
 
-코딩 에이전트(Claude Code · Antigravity · Cursor)가 하는 일과 같다:
-  1) `uvx --from mcpdoc --with "mcp<2" mcpdoc --urls AgentDevelopmentKit:https://adk.dev/llms.txt --transport stdio` 실행
+It does the same thing a coding agent (Claude Code · Antigravity · Cursor) does:
+  1) runs `uvx --from mcpdoc --with "mcp<2" mcpdoc --urls AgentDevelopmentKit:https://adk.dev/llms.txt --transport stdio`
   2) MCP initialize → tools/list → tools/call
 
-실행 (mcp 1.x 클라이언트가 필요해서 uv 로 임시 환경을 만든다):
+Run (an mcp 1.x client is needed, so uv creates a temporary environment):
   uv run --no-project --with "mcp<2" python check_mcpdoc.py
 """
 import asyncio
@@ -18,7 +18,7 @@ try:
 except Exception:
     pass
 
-# 공식 문서(adk.dev/tutorials/coding-with-ai)의 설정과 같은 명령
+# the same command as the setup in the official docs (adk.dev/tutorials/coding-with-ai)
 SERVER = StdioServerParameters(
     command="uvx",
     args=["--from", "mcpdoc", "--with", "mcp<2", "mcpdoc",
@@ -34,22 +34,22 @@ async def main() -> None:
             tools = await session.list_tools()
             print("[tools]", [t.name for t in tools.tools])
 
-            # ① 등록된 문서 소스 (llms.txt 주소)
+            # ① registered doc sources (llms.txt URL)
             res = await session.call_tool("list_doc_sources", {})
             print("[list_doc_sources]", res.content[0].text.strip())
 
-            # ② llms.txt 색인 읽기: 코딩 에이전트는 여기서 필요한 페이지를 고른다
+            # ② read the llms.txt index: the coding agent picks the pages it needs from here
             res = await session.call_tool("fetch_docs", {"url": "https://adk.dev/llms.txt"})
             text = res.content[0].text
-            print(f"[fetch_docs llms.txt] {len(text)}자")
+            print(f"[fetch_docs llms.txt] {len(text)} chars")
             for line in text.splitlines():
                 if "graphs/retry" in line or "coding-with-ai" in line:
                     print("   ", line.strip()[:120])
 
-            # ③ 실제 문서 페이지 읽기 (예: 노드 재시도)
+            # ③ read an actual doc page (e.g. node retries)
             res = await session.call_tool("fetch_docs", {"url": "https://adk.dev/graphs/retry/"})
             page = res.content[0].text
-            print(f"[fetch_docs graphs/retry] {len(page)}자, 'max_attempts' 포함={('max_attempts' in page)}")
+            print(f"[fetch_docs graphs/retry] {len(page)} chars, contains 'max_attempts'={('max_attempts' in page)}")
 
 
 if __name__ == "__main__":

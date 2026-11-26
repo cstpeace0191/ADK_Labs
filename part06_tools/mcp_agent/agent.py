@@ -1,7 +1,7 @@
-"""강의노트 Part 6 슬라이드 80: MCP Toolset — 표준 프로토콜로 외부 도구(파일시스템 서버) 연결.
+"""Lecture Notes Part 6, slide 80: MCP Toolset — connecting external tools (a filesystem server) via a standard protocol.
 
-필요: Node.js(npx), `pip install "mcp>=1.24,<2"`  (mcp 2.x 는 현재 ADK와 호환되지 않음)
-tool_filter 로 읽기 도구만 노출(최소 권한).
+Requires: Node.js (npx), `pip install "mcp>=1.24,<2"`  (mcp 2.x is currently not compatible with ADK)
+Expose only read tools with tool_filter (least privilege).
 """
 import os
 from pathlib import Path
@@ -20,12 +20,12 @@ fs_tools = McpToolset(
         ),
         timeout=30,
     ),
-    tool_filter=["read_text_file", "read_file", "list_directory"],  # 최소 권한
+    tool_filter=["read_text_file", "read_file", "list_directory"],  # least privilege
 )
 
 root_agent = Agent(
     name="file_assistant",
     model=os.getenv("ADK_MODEL", "gemini-3.8-flash"),
-    instruction=f"{REPORTS_DIR} 폴더의 파일만 읽어 답하라. 먼저 list_directory로 목록을 확인한다.",
+    instruction=f"Answer by reading only files in the {REPORTS_DIR} folder. First check the listing with list_directory.",
     tools=[fs_tools],
 )

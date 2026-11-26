@@ -1,9 +1,9 @@
-"""강의노트 Part 6 슬라이드 81: OpenAPI Toolset과 인증 — 사내 REST API를 도구로.
+"""Lecture Notes Part 6, slide 81: OpenAPI Toolset and authentication — an internal REST API as tools.
 
-operationId(get_leave_balance, list_holidays)가 곧 도구 이름이 된다.
-API 키는 코드에 하드코딩하지 않고 환경변수(운영: Secret Manager)에서 읽어 헤더로 첨부한다.
+The operationId (get_leave_balance, list_holidays) becomes the tool name.
+The API key is not hard-coded; it is read from an environment variable (production: Secret Manager) and attached as a header.
 
-먼저 목업 서버 실행: python openapi_agent/hr_mock_server.py
+First run the mock server: python openapi_agent/hr_mock_server.py
 """
 import os
 from pathlib import Path
@@ -23,5 +23,5 @@ root_agent = Agent(
     name="hr_bot",
     model=os.getenv("ADK_MODEL", "gemini-3.8-flash"),
     tools=[hr_tools],
-    instruction="휴가 잔여일은 HR API(get_leave_balance)로만 조회하라. 공휴일은 list_holidays.",
+    instruction="Look up remaining leave days only via the HR API (get_leave_balance). For holidays, use list_holidays.",
 )

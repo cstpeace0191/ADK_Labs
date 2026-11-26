@@ -1,15 +1,15 @@
-"""obs5 — OTLP로 span을 백엔드(Jaeger · Phoenix · Collector)에 보내기 (강의노트 Part 12 슬라이드 133 · 137). 📦
+"""obs5 — Sending spans to a backend (Jaeger · Phoenix · Collector) via OTLP (Lecture Notes Part 12, slides 133 · 137). 📦
 
-필요 패키지: uv pip install opentelemetry-exporter-otlp-proto-http   (또는 google-adk[otel])
+Required package: uv pip install opentelemetry-exporter-otlp-proto-http   (or google-adk[otel])
 
-실행: python obs5_otlp_export.py [--endpoint URL] [--selftest]
-  --endpoint : OTLP/HTTP traces 주소 (기본 http://localhost:4318/v1/traces)
+Run: python obs5_otlp_export.py [--endpoint URL] [--selftest]
+  --endpoint : OTLP/HTTP traces address (default http://localhost:4318/v1/traces)
                Jaeger  : docker run --rm -p 16686:16686 -p 4318:4318 jaegertracing/all-in-one
-               Phoenix : 기본 http://localhost:6006/v1/traces
-  --selftest : 백엔드 없이 확인. 이 스크립트가 4318 포트에 작은 수신기를 띄워 받은 요청을 센다.
+               Phoenix : default http://localhost:6006/v1/traces
+  --selftest : check without a backend. This script starts a small receiver on port 4318 and counts the requests it gets.
 
-adk web · adk api_server · agents-cli 서버는 OTEL_EXPORTER_OTLP_ENDPOINT 환경 변수만 있으면 같은 exporter를
-스스로 등록한다(google.adk.telemetry.setup). Runner를 직접 쓰는 스크립트는 이 파일처럼 코드로 단다.
+adk web · adk api_server · agents-cli servers register the same exporter themselves (google.adk.telemetry.setup)
+as long as the OTEL_EXPORTER_OTLP_ENDPOINT env var is set. Scripts that use the Runner directly attach it in code, like this file.
 """
 import asyncio
 import sys
@@ -22,7 +22,7 @@ from _obs import install_telemetry, print_span_tree, run_turn, section, trace_id
 try:
     from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 except ImportError:
-    print("📦 opentelemetry-exporter-otlp-proto-http가 없습니다: uv pip install opentelemetry-exporter-otlp-proto-http")
+    print("📦 opentelemetry-exporter-otlp-proto-http is not installed: uv pip install opentelemetry-exporter-otlp-proto-http")
     sys.exit(0)
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 
@@ -31,7 +31,7 @@ RECEIVED: list[int] = []
 
 
 class _Receiver(BaseHTTPRequestHandler):
-    """--selftest용 가짜 OTLP 수신기: POST /v1/traces 본문(protobuf) 크기만 기록한다."""
+    """Fake OTLP receiver for --selftest: records only the size of the POST /v1/traces body (protobuf)."""
 
     def do_POST(self):  # noqa: N802
         n = int(self.headers.get("Content-Length", 0))
@@ -50,20 +50,20 @@ def main():
     if "--selftest" in sys.argv:
         srv = ThreadingHTTPServer(("127.0.0.1", 4318), _Receiver)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
-    section(f"OTLP/HTTP → {ENDPOINT}" + ("  (selftest 수신기)" if srv else ""))
+    section(f"OTLP/HTTP → {ENDPOINT}" + ("  (selftest receiver)" if srv else ""))
     processor = BatchSpanProcessor(OTLPSpanExporter(endpoint=ENDPOINT))
     exporter, _ = install_telemetry(service_name="obs-lab", span_processors=[processor])
-    asyncio.run(run_turn(weather_agent(), "서울 날씨 알려줘"))
-    processor.force_flush()                          # 배치에 남은 span을 지금 보낸다
+    asyncio.run(run_turn(weather_agent(), "Tell me the weather in Seoul"))
+    processor.force_flush()                          # send the spans left in the batch now
     spans = exporter.get_finished_spans()
     print_span_tree(spans)
     tid = next(iter(trace_ids(spans)))
-    print(f"\n  보낸 span {len(spans)}개 · trace_id {tid}")
+    print(f"\n  sent {len(spans)} spans · trace_id {tid}")
     if srv:
-        print(f"  수신기가 받은 요청 {len(RECEIVED)}건 · {sum(RECEIVED)} bytes (protobuf)")
+        print(f"  the receiver got {len(RECEIVED)} request(s) · {sum(RECEIVED)} bytes (protobuf)")
         srv.shutdown()
     else:
-        print("  Jaeger: http://localhost:16686 에서 service=obs-lab 검색 · Phoenix: http://localhost:6006")
+        print("  Jaeger: search service=obs-lab at http://localhost:16686 · Phoenix: http://localhost:6006")
 
 
 if __name__ == "__main__":

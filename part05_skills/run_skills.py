@@ -1,10 +1,10 @@
-"""part05_skills 실습 러너 (Gemini 키 필요) — 강의노트 Part 5 슬라이드 63~67.
+"""part05_skills lab runner (Gemini key required) — Lecture Notes Part 5, slides 63-67.
 
-실행: python run_skills.py [weather|greeting|all]   (기본 all)
-  weather  : 발견(list_skills) → 활성화(load_skill) → get_weather(adk_additional_tools) →
-             실행(run_skill_script: scripts/outdoor_rule.py) → load_skill_resource(references · assets)
-  greeting : 코드로 정의한 스킬(models.Skill)의 references/hello.txt 를 읽어 인사
-LLM 없이 구조만 보려면: python skills_explorer.py
+Run: python run_skills.py [weather|greeting|all]   (default: all)
+  weather  : Discovery (list_skills) → Activation (load_skill) → get_weather (adk_additional_tools) →
+             Execution (run_skill_script: scripts/outdoor_rule.py) → load_skill_resource (references · assets)
+  greeting : reads references/hello.txt from a code-defined skill (models.Skill) and greets the student
+To see the structure only, without an LLM: python skills_explorer.py
 """
 import asyncio
 import sys
@@ -40,12 +40,12 @@ class Chat:
 
 async def demo_weather():
     from skills_agent.agent import root_agent
-    await Chat(root_agent).say("서울, 제주, 대구, 광주 날씨 브리핑 써줘. 야외 활동 가능해?")
+    await Chat(root_agent).say("Write a weather briefing for Seoul, Jeju, Daegu, and Gwangju. Are outdoor activities possible?")
 
 
 async def demo_greeting():
     from skills_agent.agent import root_agent
-    await Chat(root_agent).say("김민수 학생에게 환영 인사 해줘")
+    await Chat(root_agent).say("Please give a welcome greeting to student Minsu Kim")
 
 
 DEMOS = {"weather": demo_weather, "greeting": demo_greeting}

@@ -1,7 +1,7 @@
-"""Runner 실행 도우미 (강의노트 Part 4 '프로그램에서 실행하기' 패턴을 재사용).
+"""Runner helpers (reusing the 'Running from a program' pattern from Lecture Notes Part 4).
 
-- run_turn(): 사용자 메시지 1턴을 실행하고 이벤트를 출력
-- resume_input(): RequestInput(HITL)으로 멈춘 워크플로우에 사람 응답을 보내 재개
+- run_turn(): runs one user-message turn and prints the events
+- resume_input(): sends a human response to a workflow paused by RequestInput (HITL) and resumes it
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ REQUEST_INPUT = "adk_request_input"
 class TurnResult:
     final_text: str | None = None
     outputs: list[Any] = field(default_factory=list)
-    # (interrupt_id, invocation_id) — RequestInput으로 일시정지된 경우
+    # (interrupt_id, invocation_id) — when paused by RequestInput
     pending: tuple[str, str] | None = None
 
 
@@ -46,7 +46,7 @@ def _print_event(ev, verbose: bool, result: TurnResult) -> None:
     if out is not None:
         result.outputs.append(out)
         if verbose:
-            # node_info.path 예: "loop_workflow@1/critic@2" → 마지막 조각(노드명@실행회차)만 표시
+            # node_info.path e.g. "loop_workflow@1/critic@2" → show only the last segment (node_name@run_count)
             path = getattr(getattr(ev, "node_info", None), "path", None) or ev.author
             print(f"  [output:{path.rsplit('/', 1)[-1]}] {out}")
     if verbose and ev.actions and ev.actions.state_delta:
@@ -54,7 +54,7 @@ def _print_event(ev, verbose: bool, result: TurnResult) -> None:
 
 
 class Session:
-    """app_name · user_id · session_id 세 축으로 대화를 묶는 작은 래퍼."""
+    """A small wrapper that groups a conversation by three axes: app_name · user_id · session_id."""
 
     def __init__(self, agent, app_name: str = "demo", user_id: str = "u1",
                  state: dict | None = None, session_service=None,
@@ -86,7 +86,7 @@ class Session:
         return await self._run(types.Content(role="user", parts=[types.Part(text=text)]))
 
     async def resume_input(self, pending: tuple[str, str], response: Any) -> TurnResult:
-        """RequestInput에 대한 사람 응답. dict가 아니면 {'result': value}로 감싼다."""
+        """Human response to a RequestInput. If it is not a dict, wraps it as {'result': value}."""
         interrupt_id, invocation_id = pending
         print(f"\n[human] {response}")
         payload = response if isinstance(response, dict) else {"result": response}

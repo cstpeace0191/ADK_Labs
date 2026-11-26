@@ -1,6 +1,6 @@
-"""강의노트 Part 9 슬라이드 102: 코드 ③ Fan-out 과 JoinNode Fan-in (LLM 없음).
+"""Lecture Notes Part 9, slide 102: Code ③ Fan-out and JoinNode fan-in (no LLM).
 
-("START", (a, b), join) : a, b 를 병렬 실행 → JoinNode 가 {노드이름: 결과} dict 로 합친다.
+("START", (a, b), join) : runs a and b in parallel → JoinNode merges them into a {node_name: result} dict.
 """
 from google.adk import Event, Workflow
 from google.adk.workflow import JoinNode

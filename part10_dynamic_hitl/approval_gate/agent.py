@@ -1,8 +1,8 @@
-"""강의노트 Part 10 슬라이드 111: 승인 게이트 패턴 — 재실행형 RequestInput + 구조화 응답으로 라우팅 (LLM 없음).
+"""Lecture Notes Part 10, slide 111: Approval gate pattern — re-runnable RequestInput + routing on a structured response (no LLM).
 
-@node(rerun_on_resume=True) 노드는 재개 시 처음부터 다시 실행되며,
-ctx.resume_inputs[interrupt_id] 로 사람 응답을 읽는다.
-감사 로그: 승인 기록을 state["audit_log"] 에 남긴다.
+A node with @node(rerun_on_resume=True) runs again from the start on resume,
+and reads the human response from ctx.resume_inputs[interrupt_id].
+Audit log: the approval record is kept in state["audit_log"].
 """
 from datetime import datetime
 
@@ -18,16 +18,16 @@ class Decision(BaseModel):
 
 
 def load_refund(node_input: str):
-    return {"order_id": node_input.strip(), "amount": 450000, "policy_flags": ["구매 후 25일", "개봉 상품"]}
+    return {"order_id": node_input.strip(), "amount": 450000, "policy_flags": ["25 days since purchase", "opened item"]}
 
 
 @node(rerun_on_resume=True)
 async def escalate_to_human(ctx: Context, node_input: dict):
     answer = ctx.resume_inputs.get("refund_review")
-    if answer is None:  # 첫 실행: 질문하고 멈춤
+    if answer is None:  # first run: ask and pause
         yield RequestInput(interrupt_id="refund_review",
-                           message="환불을 승인할까요?",
-                           payload=node_input,  # 판단 근거(주문·정책 위반 항목)
+                           message="Approve the refund?",
+                           payload=node_input,  # basis for the decision (order · policy violations)
                            response_schema=Decision)
         return
     decision = Decision.model_validate(answer)
@@ -39,11 +39,11 @@ async def escalate_to_human(ctx: Context, node_input: dict):
 
 
 def approved(node_input: dict):
-    return Event(message=f"환불 승인: {node_input['order_id']} {node_input['amount']:,}원 ({node_input['note']})")
+    return Event(message=f"Refund approved: {node_input['order_id']} {node_input['amount']:,} KRW ({node_input['note']})")
 
 
 def denied(node_input: dict):
-    return Event(message=f"환불 거절: {node_input['order_id']} ({node_input['note']})")
+    return Event(message=f"Refund denied: {node_input['order_id']} ({node_input['note']})")
 
 
 root_agent = Workflow(name="approval_gate", edges=[

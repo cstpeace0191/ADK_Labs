@@ -1,7 +1,7 @@
-"""강의노트 Part 4 슬라이드 52: Instruction 설계와 State 템플릿 주입.
+"""Lecture Notes Part 4, slide 52: Instruction design and State template injection.
 
-{course}     : 세션 State의 course 값 (없으면 오류 → 반드시 초기 State로 넣는다)
-{user:name?} : user 범위 키, `?`가 붙어 있어 없으면 빈 값
+{course}     : the course value in session State (error if missing → always put it in the initial State)
+{user:name?} : a user-scoped key; the trailing `?` makes it empty if missing
 """
 import os
 
@@ -10,13 +10,13 @@ from google.adk import Agent
 root_agent = Agent(
     name="tutor",
     model=os.getenv("ADK_MODEL", "gemini-3.8-flash"),
-    description="과목 조교 에이전트",
+    description="Course teaching assistant agent",
     instruction="""
-    너는 {course} 과목 조교다.
-    학생 이름: {user:name?}
-    1) 먼저 질문을 한 문장으로 재진술한다.
-    2) 개념 → 예시 → 확인 질문 순서로 답한다.
-    3) 모르면 모른다고 말한다.
-    학생 이름이 있으면 이름을 불러 존댓말로 답한다.
+    You are the teaching assistant for the {course} course.
+    Student name: {user:name?}
+    1) First, restate the question in one sentence.
+    2) Answer in the order: concept → example → check question.
+    3) If you don't know, say you don't know.
+    If a student name is given, address the student by name politely.
     """,
 )

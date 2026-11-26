@@ -1,6 +1,6 @@
-"""part08 멀티에이전트 실습 러너 (Gemini 키 필요).
+"""part08 multi-agent lab runner (Gemini key required).
 
-실행: python run_multi_agent.py [help_desk|pipeline|travel|all]
+Run: python run_multi_agent.py [help_desk|pipeline|travel|all]
 """
 import asyncio
 import sys
@@ -13,24 +13,24 @@ from common.runner_util import Session
 async def demo_help_desk():
     from help_desk.agent import root_agent
     chat = Session(root_agent, app_name="help")
-    await chat.send("안녕하세요!")                          # 직접 답변
-    await chat.send("INV-2026-001 결제가 왜 실패했죠?")       # → billing_agent 로 transfer
-    await chat.send("그리고 앱 로그인이 계속 튕겨요")          # → tech_agent
+    await chat.send("Hello!")                                   # answered directly
+    await chat.send("Why did the payment for INV-2026-001 fail?")  # → transfer to billing_agent
+    await chat.send("Also, the app keeps kicking me out at login")  # → tech_agent
 
 
 async def demo_pipeline():
     from report_pipeline.agent import root_agent
     chat = Session(root_agent, app_name="report", verbose=False)
-    await chat.send("주제: 에이전트 프레임워크의 HITL 기능")
+    await chat.send("Topic: HITL features of agent frameworks")
     state = (await chat.get_session()).state
-    print("\n최종 draft:\n", state.get("draft"))
+    print("\nFinal draft:\n", state.get("draft"))
 
 
 async def demo_travel():
     from travel_planner.agent import root_agent
     chat = Session(root_agent, app_name="travel")
-    await chat.send("2026-12-05 에 제주 여행 가려고 해. 날씨 확인하고 항공권도 예약해줘")
-    await chat.send("창가 좌석으로, 오전 비행기면 좋겠어")  # task 모드 서브에이전트의 질문에 답
+    await chat.send("I'm planning a trip to Jeju on 2026-12-05. Check the weather and book a flight too")
+    await chat.send("A window seat, and a morning flight would be nice")  # answers the task-mode sub-agent's question
 
 
 DEMOS = {"help_desk": demo_help_desk, "pipeline": demo_pipeline, "travel": demo_travel}

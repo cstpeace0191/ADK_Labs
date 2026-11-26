@@ -1,9 +1,9 @@
-"""강의노트 Part 4 슬라이드 56: 프로그램에서 실행하기 — Runner + SessionService.
+"""Lecture Notes Part 4, slide 56: Running from a program — Runner + SessionService.
 
-app_name · user_id · session_id 세 축으로 대화를 식별하고,
-create_session(state=...)로 초기 State를 주입한다.
+Conversations are identified by three axes, app_name · user_id · session_id,
+and the initial State is injected with create_session(state=...).
 
-실행: python run_with_runner.py [weather|tutor|reviewer|planner|litellm|all]
+Run: python run_with_runner.py [weather|tutor|reviewer|planner|litellm|all]
 """
 import asyncio
 import sys
@@ -38,22 +38,22 @@ async def main(which: str):
     require_llm()
     if which in ("weather", "all"):
         from weather_agent.agent import root_agent
-        await ask(root_agent, "서울 날씨?", state={"course": "Agentic AI"})
-        await ask(root_agent, "제주 날씨?", state={"course": "Agentic AI"})
+        await ask(root_agent, "Weather in Seoul?", state={"course": "Agentic AI"})
+        await ask(root_agent, "Weather in Jeju?", state={"course": "Agentic AI"})
     if which in ("tutor", "all"):
         from tutor_agent.agent import root_agent
-        await ask(root_agent, "Runner가 뭐예요?", state={"course": "Agentic AI", "user:name": "김철수"})
+        await ask(root_agent, "What is a Runner?", state={"course": "Agentic AI", "user:name": "Kim Chulsoo"})
     if which in ("reviewer", "all"):
         from reviewer_agent.agent import root_agent
         state = await ask(root_agent, "def div(a, b):\n    return a / b")
         print("   state['review'] =", state.get("review"))
     if which in ("planner", "all"):
         from planner_agent.agent import react_agent, thinking_agent
-        await ask(thinking_agent, "17 x 23 은?")
-        await ask(react_agent, "주말 서울 1일 여행 계획을 3단계로.")
+        await ask(thinking_agent, "What is 17 x 23?")
+        await ask(react_agent, "Plan a one-day weekend trip in Seoul in 3 steps.")
     if which in ("litellm", "all"):
         from litellm_agent.agent import root_agent
-        await ask(root_agent, "안녕?")
+        await ask(root_agent, "Hi?")
 
 
 if __name__ == "__main__":

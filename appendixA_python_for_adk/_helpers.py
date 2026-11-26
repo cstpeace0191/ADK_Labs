@@ -1,11 +1,11 @@
-"""부록 A 실습 공통 도우미 (모두 LLM 없이 동작).
+"""Shared helpers for the Appendix A labs (all run without an LLM).
 
-- section(): 실습 단계 제목 출력
-- Clock: 실행 시작부터 지난 시간을 붙여 출력
-- scripted_model(): before_model_callback으로 '대본대로 답하는 모델'을 만든다.
-  LLM을 부르지 않고도 Runner의 실제 도구 호출 루프(function_call → 도구 실행 →
-  function_response → 모델 재호출)를 그대로 돌려 볼 수 있다. (부록 A6 콜백 슬라이드의 원리)
-- run_turn(): Runner로 한 턴을 실행하고 이벤트를 요약 출력
+- section(): prints a lab step title
+- Clock: prints with the time elapsed since the start of the run
+- scripted_model(): builds a 'model that answers from a script' with before_model_callback.
+  Without calling an LLM, you can run the Runner's real tool-call loop (function_call → tool execution →
+  function_response → model called again) as-is. (the principle from the Appendix A6 callback slide)
+- run_turn(): runs one turn with the Runner and prints a summary of the events
 """
 from __future__ import annotations
 
@@ -41,16 +41,16 @@ def _calls(calls: list[tuple[str, dict]]) -> LlmResponse:
 
 
 def scripted_model(script: list[Any]) -> Callable:
-    """모델 호출 순서대로 응답을 돌려주는 before_model_callback을 만든다.
+    """Builds a before_model_callback that returns responses in the order of model calls.
 
-    script 원소: str → 텍스트 응답, (name, args) → 도구 호출 1개,
-                [(name, args), ...] → 한 응답에 도구 호출 여러 개(병렬 호출)
+    script items: str → text response, (name, args) → one tool call,
+                [(name, args), ...] → multiple tool calls in one response (parallel calls)
     """
     steps = list(script)
 
     def before_model(callback_context, llm_request):
         if not steps:
-            return _text("(대본 끝)")
+            return _text("(end of script)")
         step = steps.pop(0)
         if isinstance(step, str):
             return _text(step)
@@ -63,7 +63,7 @@ def scripted_model(script: list[Any]) -> Callable:
 
 async def run_turn(agent, text: str, *, app_name: str = "appendix_a", state: dict | None = None,
                    show: bool = True, runner: Runner | None = None, session_service=None):
-    """한 턴 실행. (최종 텍스트, 이벤트 목록, 세션)을 돌려준다."""
+    """Runs one turn. Returns (final text, list of events, session)."""
     ss = session_service or InMemorySessionService()
     runner = runner or Runner(agent=agent, app_name=app_name, session_service=ss)
     ss = runner.session_service

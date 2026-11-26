@@ -1,12 +1,12 @@
-"""part06_tools 실습 러너 (Gemini 키 필요).
+"""part06_tools lab runner (Gemini key required).
 
-실행: python run_tools.py [shop|analyst|mcp|openapi|refund|all]   (강의노트 Part 6 슬라이드 75~82)
-  shop    : Function Tool + ToolContext state + 결제 전 확인(require_confirmation)
-  analyst : AgentTool(google_search 에이전트, 코드실행 에이전트)
-  mcp     : MCP 파일시스템 서버 (Node.js 필요)
-  openapi : OpenAPI Toolset (먼저 python openapi_agent/hr_mock_server.py)
-  refund  : LongRunningFunctionTool — 나중에 승인 결과를 주입
-  (Skills/SkillToolset 실습은 Part 5 → ../part05_skills/run_skills.py)
+Run: python run_tools.py [shop|analyst|mcp|openapi|refund|all]   (Lecture Notes Part 6, slides 75-82)
+  shop    : Function Tool + ToolContext state + confirmation before payment (require_confirmation)
+  analyst : AgentTool (google_search agent, code execution agent)
+  mcp     : MCP filesystem server (Node.js required)
+  openapi : OpenAPI Toolset (first run python openapi_agent/hr_mock_server.py)
+  refund  : LongRunningFunctionTool — the approval result is injected later
+  (The Skills/SkillToolset lab is in Part 5 → ../part05_skills/run_skills.py)
 """
 import asyncio
 import sys
@@ -23,7 +23,7 @@ class Chat:
         self.ss = InMemorySessionService()
         self.runner = Runner(agent=agent, app_name="tools", session_service=self.ss)
         self.sid = None
-        self.pending_calls = []  # 장기 실행/확인 대기 function_call
+        self.pending_calls = []  # function_calls awaiting long-running completion/confirmation
 
     async def send(self, content: types.Content, label: str):
         if self.sid is None:
@@ -34,7 +34,7 @@ class Chat:
             long_ids = set(ev.long_running_tool_ids or [])
             for fc in ev.get_function_calls():
                 waiting = fc.id in long_ids or fc.name == "adk_request_confirmation"
-                print(f"   tool call{' (대기)' if waiting else ''}: {fc.name} {fc.args}")
+                print(f"   tool call{' (pending)' if waiting else ''}: {fc.name} {fc.args}")
                 if waiting:
                     self.pending_calls.append(fc)
             for fr in ev.get_function_responses():
@@ -55,9 +55,9 @@ class Chat:
 async def demo_shop():
     from shop_agent.agent import root_agent
     chat = Chat(root_agent)
-    await chat.say("키보드 1개랑 마우스 2개 담아줘")
-    await chat.say("장바구니 보여줘")
-    await chat.say("결제해줘")
+    await chat.say("Add 1 keyboard and 2 mice to my cart")
+    await chat.say("Show me my cart")
+    await chat.say("Check out")
     for fc in chat.pending_calls:  # adk_request_confirmation
         await chat.reply_function(fc, {"confirmed": True})
 
@@ -65,15 +65,15 @@ async def demo_shop():
 async def demo_analyst():
     from analyst_agent.agent import root_agent
     chat = Chat(root_agent)
-    await chat.say("Google ADK의 최신 Python 버전을 검색해서 알려줘")
-    await chat.say("1부터 100까지 소수의 합을 계산해줘")
+    await chat.say("Search for the latest Python version of Google ADK and tell me")
+    await chat.say("Calculate the sum of the primes from 1 to 100")
 
 
 async def demo_mcp():
     from mcp_agent.agent import fs_tools, root_agent
     try:
         chat = Chat(root_agent)
-        await chat.say("reports 폴더에 어떤 파일이 있고, 3분기 매출 이슈는 뭐야?")
+        await chat.say("What files are in the reports folder, and what is the Q3 sales issue?")
     finally:
         await fs_tools.close()
 
@@ -81,15 +81,15 @@ async def demo_mcp():
 async def demo_openapi():
     from openapi_agent.agent import root_agent
     chat = Chat(root_agent)
-    await chat.say("사번 E1001 연차 몇 일 남았어?")
-    await chat.say("올해 남은 회사 공휴일은?")
+    await chat.say("How many days of annual leave does employee E1001 have left?")
+    await chat.say("What company holidays are left this year?")
 
 
 async def demo_refund():
     from refund_agent.agent import root_agent
     chat = Chat(root_agent)
-    await chat.say("주문 ORD-1001 을 35000원 환불해줘")
-    # ... 시간이 흐른 뒤 관리자 승인 결과가 외부 시스템에서 도착했다고 가정
+    await chat.say("Refund 35000 KRW for order ORD-1001")
+    # ... assume that some time later the manager's approval result arrives from an external system
     for fc in chat.pending_calls:
         await chat.reply_function(fc, {"status": "approved", "ticket": "TICKET-0001",
                                        "approver": "manager_kim"})

@@ -1,6 +1,6 @@
-"""강의노트 Part 7 슬라이드 89 Plugin: 앱 전체에 적용되는 콜백 묶음(BasePlugin).
+"""Lecture Notes Part 7, slide 89 Plugin: a bundle of callbacks applied to the whole app (BasePlugin).
 
-에이전트마다 로깅·정책 콜백을 반복하지 않고 Runner(plugins=[...])에 한 번 등록한다.
+Instead of repeating logging/policy callbacks for every agent, register it once in Runner(plugins=[...]).
 """
 import time
 

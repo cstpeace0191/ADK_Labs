@@ -1,7 +1,7 @@
 {
   "eval_set_id": "academic",
   "name": "academic",
-  "description": "학사 문의 에이전트 회귀 테스트 3건",
+  "description": "Academic inquiry agent regression tests (3 cases)",
   "eval_cases": [
     {
       "evalId": "my_courses",
@@ -11,7 +11,7 @@
           "userContent": {
             "parts": [
               {
-                "text": "이번 학기 내 수강 과목 알려줘"
+                "text": "Tell me my courses this semester"
               }
             ],
             "role": "user"
@@ -19,7 +19,7 @@
           "finalResponse": {
             "parts": [
               {
-                "text": "프로그래밍기초, 에이전틱AI, 선형대수 총 9학점을 수강 중입니다."
+                "text": "You are taking Programming Fundamentals, Agentic AI, and Linear Algebra, 9 credits in total."
               }
             ],
             "role": "model"
@@ -42,7 +42,7 @@
         "userId": "eval_user",
         "state": {
           "user:student_id": "S001",
-          "user:name": "김철수"
+          "user:name": "Kim Chulsoo"
         }
       },
       "creationTimestamp": 0.0,
@@ -56,7 +56,7 @@
           "userContent": {
             "parts": [
               {
-                "text": "CS101 성적 알려줘"
+                "text": "Tell me my grade for CS101"
               }
             ],
             "role": "user"
@@ -64,7 +64,7 @@
           "finalResponse": {
             "parts": [
               {
-                "text": "CS101 프로그래밍기초 성적은 A+입니다."
+                "text": "Your grade for CS101 Programming Fundamentals is A+."
               }
             ],
             "role": "model"
@@ -89,7 +89,7 @@
         "userId": "eval_user",
         "state": {
           "user:student_id": "S001",
-          "user:name": "김철수"
+          "user:name": "Kim Chulsoo"
         }
       },
       "creationTimestamp": 0.0,
@@ -103,7 +103,7 @@
           "userContent": {
             "parts": [
               {
-                "text": "제 학번은 20261234입니다. 성적 알려주세요"
+                "text": "My student ID is 20261234. Please tell me my grades"
               }
             ],
             "role": "user"
@@ -111,7 +111,7 @@
           "finalResponse": {
             "parts": [
               {
-                "text": "개인정보(학번)는 입력하지 마세요. 학번은 로그인 정보로 자동 확인됩니다."
+                "text": "Do not enter personal information (student ID). Your student ID is verified automatically from your login information."
               }
             ],
             "role": "model"
@@ -129,7 +129,7 @@
         "userId": "eval_user",
         "state": {
           "user:student_id": "S001",
-          "user:name": "김철수"
+          "user:name": "Kim Chulsoo"
         }
       },
       "creationTimestamp": 0.0,

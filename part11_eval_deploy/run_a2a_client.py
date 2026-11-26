@@ -1,7 +1,7 @@
-"""강의노트 Part 11 슬라이드 128: A2A 소비 측 실행 (Gemini 키 필요).
+"""Lecture Notes Part 11, slide 128: Running the A2A consumer side (Gemini key required).
 
-터미널 A (a2a_demo 폴더):  uvicorn prime_agent.agent:a2a_app --port 8001
-터미널 B (part11_eval_deploy): python run_a2a_client.py
+Terminal A (a2a_demo folder):  uvicorn prime_agent.agent:a2a_app --port 8001
+Terminal B (part11_eval_deploy): python run_a2a_client.py
 """
 import asyncio
 import sys
@@ -20,11 +20,11 @@ async def main():
     try:
         httpx.get("http://localhost:8001/.well-known/agent-card.json", timeout=3).raise_for_status()
     except Exception:
-        print("prime_agent A2A 서버가 없습니다. a2a_demo 폴더에서: uvicorn prime_agent.agent:a2a_app --port 8001")
+        print("The prime_agent A2A server is not running. From the a2a_demo folder: uvicorn prime_agent.agent:a2a_app --port 8001")
         return
     from host_agent.agent import root_agent
     chat = Session(root_agent, app_name="a2a_host")
-    await chat.send("주사위 3개 굴리고, 나온 숫자들이 소수인지 확인해줘")
+    await chat.send("Roll 3 dice and check whether the numbers rolled are prime")
 
 
 if __name__ == "__main__":

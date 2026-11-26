@@ -1,7 +1,7 @@
-"""강의노트 Part 6 슬라이드 82: 사람 확인이 필요한 도구 — LongRunningFunctionTool.
+"""Lecture Notes Part 6, slide 82: Tools that need human confirmation — LongRunningFunctionTool.
 
-도구는 즉시 'pending' 을 반환하고, 외부 시스템(관리자)의 승인 결과는 나중에
-같은 function_call id 로 FunctionResponse 를 보내 주입한다 (run_tools.py refund 참고).
+The tool returns 'pending' immediately, and the approval result from an external system (a manager) is injected
+later by sending a FunctionResponse with the same function_call id (see run_tools.py refund).
 """
 import itertools
 import os
@@ -17,11 +17,11 @@ def create_ticket(order_id: str, amount: int) -> str:
 
 
 def request_refund(order_id: str, amount: int) -> dict:
-    """환불 요청을 생성하고 관리자 승인을 기다린다.
+    """Creates a refund request and waits for manager approval.
 
     Args:
-        order_id: 주문 번호 (예: "ORD-1001")
-        amount: 환불 금액(원)
+        order_id: Order number (e.g. "ORD-1001")
+        amount: Refund amount (KRW)
     """
     ticket = create_ticket(order_id, amount)
     return {"status": "pending", "ticket": ticket, "order_id": order_id, "amount": amount}
@@ -32,7 +32,7 @@ refund_tool = LongRunningFunctionTool(func=request_refund)
 root_agent = Agent(
     name="refund_agent",
     model=os.getenv("ADK_MODEL", "gemini-3.8-flash"),
-    instruction="환불 요청은 request_refund 로 접수한다. 결과가 pending이면 승인 대기 중이라고 안내하고, "
-                "이후 승인/거절 결과가 오면 그 결과를 사용자에게 알린다.",
+    instruction="Submit refund requests with request_refund. If the result is pending, tell the user it is awaiting approval, "
+                "and when the approval/rejection result arrives later, tell the user the result.",
     tools=[refund_tool],
 )

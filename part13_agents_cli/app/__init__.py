@@ -1,5 +1,5 @@
-"""agents-cli 프로젝트의 에이전트 패키지. adk 서버는 이 패키지의 `app`(App) 또는 `root_agent` 를 찾는다."""
-from . import agent  # noqa: F401  (adk web/run 이 app.agent.root_agent 를 찾도록)
+"""The agent package of the agents-cli project. The adk server looks for `app` (App) or `root_agent` in this package."""
+from . import agent  # noqa: F401  (so that adk web/run can find app.agent.root_agent)
 from .agent import app
 
 __all__ = ["app"]

@@ -1,15 +1,15 @@
-"""agents-cli run --mode adk|a2a 가 내부에서 보내는 HTTP 요청을 그대로 재현한다.
+"""Reproduces the HTTP requests that agents-cli run --mode adk|a2a sends internally.
 
-  python client.py adk "서울 날씨 알려줘"       # ADK HTTP API: 세션 생성 → POST /run_sse (SSE)
-  python client.py a2a "도쿄는 지금 몇 시야?"   # A2A: Agent Card 조회 → POST /a2a/app (JSON-RPC message/send)
-  python client.py card                          # Agent Card 만 출력
+  python client.py adk "Tell me the weather in Seoul"   # ADK HTTP API: create session → POST /run_sse (SSE)
+  python client.py a2a "What time is it in Tokyo now?"  # A2A: fetch Agent Card → POST /a2a/app (JSON-RPC message/send)
+  python client.py card                                 # print only the Agent Card
 
-같은 내용을 agents-cli 로 하면:
-  agents-cli run --url http://127.0.0.1:8008 --mode adk --app-name app "서울 날씨 알려줘"
-  agents-cli run --url http://127.0.0.1:8008 --mode a2a --app-name app "도쿄는 지금 몇 시야?"
+Doing the same with agents-cli:
+  agents-cli run --url http://127.0.0.1:8008 --mode adk --app-name app "Tell me the weather in Seoul"
+  agents-cli run --url http://127.0.0.1:8008 --mode a2a --app-name app "What time is it in Tokyo now?"
 
-먼저 서버를 띄운다:  python -m uvicorn app.fast_api_app:app --port 8008
-배포한 에이전트에 붙으려면 BASE_URL 환경변수를 바꾼다 (Cloud Run 은 인증 헤더 필요 → README).
+First start the server:  python -m uvicorn app.fast_api_app:app --port 8008
+To connect to a deployed agent, change the BASE_URL env var (Cloud Run requires an auth header → README).
 """
 import json
 import os
@@ -29,11 +29,11 @@ APP = os.getenv("APP_NAME", "app")
 
 def run_adk(text: str) -> None:
     user = "cli-user"
-    # 1) 세션 생성: POST /apps/{app}/users/{user}/sessions  (초기 state 를 넣을 수 있다)
+    # 1) Create a session: POST /apps/{app}/users/{user}/sessions  (an initial state can be passed)
     sid = requests.post(f"{BASE}/apps/{APP}/users/{user}/sessions",
                         json={"state": {"preferred_language": "Korean"}}, timeout=30).json()["id"]
     print(f"[session] {sid}")
-    # 2) 실행: POST /run_sse  → "data: {Event JSON}" 줄이 스트리밍된다
+    # 2) Run: POST /run_sse  → "data: {Event JSON}" lines are streamed
     body = {"app_name": APP, "user_id": user, "session_id": sid, "streaming": True,
             "new_message": {"role": "user", "parts": [{"text": text}]}}
     with requests.post(f"{BASE}/run_sse", json=body, stream=True, timeout=300) as resp:
@@ -44,7 +44,7 @@ def run_adk(text: str) -> None:
             ev = json.loads(line[6:])
             if "error" in ev:
                 print("[error]", ev["error"])
-            if ev.get("partial"):  # 스트리밍 조각: 같은 내용이 최종 이벤트로 한 번 더 온다
+            if ev.get("partial"):  # streaming chunk: the same content arrives once more as the final event
                 continue
             for p in (ev.get("content") or {}).get("parts", []):
                 if fc := p.get("functionCall"):
@@ -60,7 +60,7 @@ def get_card() -> dict:
 
 
 def run_a2a(text: str) -> None:
-    card = get_card()  # 1) 명함에서 호출할 URL 을 얻는다
+    card = get_card()  # 1) get the URL to call from the card
     card_url = card.get("url")
     if not card_url:
         interfaces = card.get("supportedInterfaces") or []
@@ -76,7 +76,7 @@ def run_a2a(text: str) -> None:
     rpc = {"jsonrpc": "2.0", "id": uuid.uuid4().hex, "method": "message/send",
            "params": {"message": {"role": "user", "messageId": uuid.uuid4().hex,
                                   "parts": [{"kind": "text", "text": text}]}}}
-    # 2) JSON-RPC message/send → Task(상태 + artifacts) 가 돌아온다
+    # 2) JSON-RPC message/send → a Task (status + artifacts) comes back
     result = requests.post(card_url, json=rpc, timeout=300).json()["result"]
     print(f"[task] id={result['id']} state={result['status']['state']}")
     for art in result.get("artifacts", []):
@@ -87,7 +87,7 @@ def run_a2a(text: str) -> None:
 
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else "adk"
-    msg = sys.argv[2] if len(sys.argv) > 2 else "서울의 현재 날씨와 현지 시각을 알려줘"
+    msg = sys.argv[2] if len(sys.argv) > 2 else "Tell me the current weather and local time in Seoul"
     if mode == "card":
         print(json.dumps(get_card(), ensure_ascii=False, indent=2))
     elif mode == "a2a":

@@ -1,12 +1,12 @@
-"""obs4 — 에이전트 지표를 OpenMetrics 형식으로 노출 (강의노트 Part 12 슬라이드 139). 🟢 LLM 없이 실행.
+"""obs4 — Exposing agent metrics in OpenMetrics format (Lecture Notes Part 12, slide 139). 🟢 Runs without an LLM.
 
-실행: python obs4_openmetrics.py [text|serve|prometheus|all]
-  text       : ADK 지표를 OpenMetrics 텍스트로 바꿔 출력 (추가 패키지 없이 _obs.to_openmetrics 사용)
-  serve      : http://127.0.0.1:9464/metrics 로 노출 → 브라우저나 curl로 '긁어 가기(scrape)'를 흉내 낸다
-               (--seconds N: N초 뒤 종료, 기본은 Ctrl+C까지)
-  prometheus : 공식 exporter(opentelemetry-exporter-prometheus)로 같은 일을 한다 📦
-               설치: uv pip install opentelemetry-exporter-prometheus
-'all'은 text만 실행한다 (serve · prometheus는 직접 고른다).
+Run: python obs4_openmetrics.py [text|serve|prometheus|all]
+  text       : converts ADK metrics to OpenMetrics text and prints it (no extra packages, uses _obs.to_openmetrics)
+  serve      : exposes them at http://127.0.0.1:9464/metrics → imitate a 'scrape' with a browser or curl
+               (--seconds N: exit after N seconds; by default until Ctrl+C)
+  prometheus : does the same with the official exporter (opentelemetry-exporter-prometheus) 📦
+               Install: uv pip install opentelemetry-exporter-prometheus
+'all' runs only text (choose serve · prometheus yourself).
 """
 import asyncio
 import sys
@@ -25,7 +25,7 @@ if MODE == "prometheus":
     try:
         from opentelemetry.exporter.prometheus import PrometheusMetricReader
     except ImportError:
-        print("📦 opentelemetry-exporter-prometheus가 없습니다: uv pip install opentelemetry-exporter-prometheus")
+        print("📦 opentelemetry-exporter-prometheus is not installed: uv pip install opentelemetry-exporter-prometheus")
         sys.exit(0)
     _, READER = install_telemetry(metric_reader=PrometheusMetricReader())
 else:
@@ -33,12 +33,12 @@ else:
 
 
 async def traffic():
-    await run_turn(weather_agent(), "서울 날씨 알려줘", show=False)
-    await run_turn(weather_agent([("get_weather", {"city": "Busan"}), "부산은 흐림"]), "부산은?", show=False)
+    await run_turn(weather_agent(), "Tell me the weather in Seoul", show=False)
+    await run_turn(weather_agent([("get_weather", {"city": "Busan"}), "Busan is cloudy"]), "What about Busan?", show=False)
 
 
 def text():
-    section("text: ADK 지표 → OpenMetrics 텍스트 (일부: 토큰 · 에이전트 지연 · 도구 지연)")
+    section("text: ADK metrics → OpenMetrics text (partial: tokens · agent latency · tool latency)")
     asyncio.run(traffic())
     body = to_openmetrics(READER.get_metrics_data())
     keep = ("gen_ai_client_inference_usage_input_tokens", "gen_ai_invoke_agent_duration_seconds",
@@ -46,8 +46,8 @@ def text():
     for line in body.splitlines():
         if any(k in line for k in keep):
             print("  " + line.replace(',otel_scope_name="gcp.vertex.agent"', ""))
-    print("\n  규칙: 이름의 점(.) → 밑줄(_), 단위 s → _seconds, Counter → _total, 히스토그램 → _bucket/_count/_sum")
-    print("  문서는 반드시 '# EOF'로 끝난다 — Prometheus 노출 형식과 OpenMetrics의 눈에 띄는 차이")
+    print("\n  Rules: dot (.) in names → underscore (_), unit s → _seconds, Counter → _total, histogram → _bucket/_count/_sum")
+    print("  The document must end with '# EOF' — a notable difference between the Prometheus exposition format and OpenMetrics")
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -76,8 +76,8 @@ def serve():
     asyncio.run(traffic())
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), _Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    print(f"  curl http://127.0.0.1:{PORT}/metrics  또는 브라우저로 열어 보세요")
-    print("  Prometheus라면 scrape_configs에 targets: ['127.0.0.1:9464'] 를 넣는다 (README 참고)")
+    print(f"  curl http://127.0.0.1:{PORT}/metrics  or open it in a browser")
+    print("  For Prometheus, put targets: ['127.0.0.1:9464'] in scrape_configs (see README)")
     try:
         limit = _seconds()
         t0 = time.time()
@@ -89,7 +89,7 @@ def serve():
 
 
 def prometheus():
-    section(f"prometheus: 공식 exporter로 http://127.0.0.1:{PORT}/metrics 노출")
+    section(f"prometheus: exposing http://127.0.0.1:{PORT}/metrics with the official exporter")
     from prometheus_client import start_http_server
     asyncio.run(traffic())
     start_http_server(PORT, addr="127.0.0.1")

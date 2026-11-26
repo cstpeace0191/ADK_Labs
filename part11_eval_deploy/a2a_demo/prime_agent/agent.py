@@ -1,8 +1,8 @@
-"""강의노트 Part 11 슬라이드 128 '노출': 소수 판별 에이전트를 A2A 서버로.
+"""Lecture Notes Part 11, slide 128 'expose': a prime-checking agent as an A2A server.
 
-실행 (part11_eval_deploy/a2a_demo 폴더):
+Run (from the part11_eval_deploy/a2a_demo folder):
     uvicorn prime_agent.agent:a2a_app --port 8001
-에이전트 카드: http://localhost:8001/.well-known/agent-card.json
+Agent card: http://localhost:8001/.well-known/agent-card.json
 """
 import os
 
@@ -11,7 +11,7 @@ from google.adk.a2a.utils.agent_to_a2a import to_a2a
 
 
 def check_prime(nums: list[int]) -> dict:
-    """주어진 정수들이 소수인지 판별한다."""
+    """Determines whether the given integers are prime."""
     def is_prime(n: int) -> bool:
         return n > 1 and all(n % d for d in range(2, int(n ** 0.5) + 1))
     return {"status": "success", "result": {str(n): is_prime(n) for n in nums}}
@@ -20,8 +20,8 @@ def check_prime(nums: list[int]) -> dict:
 root_agent = Agent(
     name="prime_agent",
     model=os.getenv("ADK_MODEL", "gemini-3.8-flash"),
-    description="정수 목록이 소수인지 판별하는 원격 에이전트",
-    instruction="숫자가 주어지면 check_prime 으로 판별하고 결과를 간단히 알려라.",
+    description="A remote agent that determines whether a list of integers are prime",
+    instruction="When given numbers, check them with check_prime and briefly report the result.",
     tools=[check_prime],
 )
 

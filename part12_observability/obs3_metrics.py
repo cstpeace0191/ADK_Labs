@@ -1,8 +1,8 @@
-"""obs3 — ADK 내장 지표와 사용자 지표 (강의노트 Part 12 슬라이드 136). 🟢 LLM 없이 실행.
+"""obs3 — ADK built-in metrics and custom metrics (Lecture Notes Part 12, slide 136). 🟢 Runs without an LLM.
 
-실행: python obs3_metrics.py [builtin|custom|all]
-  builtin : 세 번의 요청 뒤 ADK가 기록한 지표(이름 · 종류 · 단위 · 차원)와 값 요약
-  custom  : Plugin의 after_tool_callback에서 내 지표(도구 오류 수)를 직접 기록
+Run: python obs3_metrics.py [builtin|custom|all]
+  builtin : metrics recorded by ADK after three requests (name · type · unit · dimensions) and a summary of values
+  custom  : records your own metric (tool error count) directly in a Plugin's after_tool_callback
 """
 import asyncio
 import sys
@@ -15,24 +15,24 @@ from opentelemetry.sdk.metrics.export import Histogram, Sum
 _, READER = install_telemetry()
 
 QUESTIONS = [
-    ("서울 날씨 알려줘", [("get_weather", {"city": "Seoul"}), "서울은 맑고 21도입니다."]),
-    ("부산은?", [("get_weather", {"city": "Busan"}), "부산은 흐리고 19도입니다."]),
-    ("제주는?", [("get_weather", {"city": "Jeju"}), ("get_weather", {"city": "Jeju-si"}), "제주 날씨는 확인되지 않습니다."]),
+    ("Tell me the weather in Seoul", [("get_weather", {"city": "Seoul"}), "Seoul is sunny and 21°C."]),
+    ("What about Busan?", [("get_weather", {"city": "Busan"}), "Busan is cloudy and 19°C."]),
+    ("What about Jeju?", [("get_weather", {"city": "Jeju"}), ("get_weather", {"city": "Jeju-si"}), "The weather in Jeju could not be confirmed."]),
 ]
 
 
 def make_plugin():
-    """도구 결과가 status=error면 lab.tool.errors 카운터를 1 올리는 Plugin."""
+    """A Plugin that increments the lab.tool.errors counter by 1 when a tool result has status=error."""
     from google.adk.plugins.base_plugin import BasePlugin
 
     meter = metrics.get_meter("obs_lab")
-    tool_errors = meter.create_counter("lab.tool.errors", unit="1", description="오류를 돌려준 도구 호출 수")
+    tool_errors = meter.create_counter("lab.tool.errors", unit="1", description="Number of tool calls that returned an error")
 
     class ToolErrorMetricsPlugin(BasePlugin):
         async def after_tool_callback(self, *, tool, tool_args, tool_context, result):
             if isinstance(result, dict) and result.get("status") == "error":
                 tool_errors.add(1, {"gen_ai.tool.name": tool.name, "gen_ai.agent.name": tool_context.agent_name})
-            return None   # 결과는 바꾸지 않는다
+            return None   # do not change the result
 
     return ToolErrorMetricsPlugin(name="tool_error_metrics")
 
@@ -65,7 +65,7 @@ def ensure_run():
 
 
 def builtin():
-    section("builtin: 요청 3번 뒤 ADK가 기록한 지표 (meter: gcp.vertex.agent)")
+    section("builtin: metrics recorded by ADK after 3 requests (meter: gcp.vertex.agent)")
     ensure_run()
     for scope, m in iter_metrics(READER.get_metrics_data()):
         if scope != "gcp.vertex.agent":
@@ -75,11 +75,11 @@ def builtin():
         if m.name in ("gen_ai.invoke_agent.duration", "gen_ai.client.token.usage", "gen_ai.execute_tool.duration",
                       "gen_ai.invoke_agent.tool_calls"):
             print("\n".join(_summary(m)))
-    print("\n  같은 지표를 속성(차원)으로 나눠 본다: 에이전트별 · 모델별 · 도구별 · 토큰 종류별")
+    print("\n  The same metric split by attributes (dimensions): per agent · per model · per tool · per token type")
 
 
 def custom():
-    section("custom: Plugin으로 기록한 내 지표 lab.tool.errors")
+    section("custom: your own metric lab.tool.errors recorded by a Plugin")
     ensure_run()
     found = False
     for scope, m in iter_metrics(READER.get_metrics_data()):
@@ -88,8 +88,8 @@ def custom():
             print(f"  {m.name} (meter: {scope})")
             print("\n".join(_summary(m)))
     if not found:
-        print("  (기록 없음)")
-    print("\n  제주 질문에서 도구가 두 번 실패 → value=2. 이 값이 늘면 알림을 거는 것이 운영 지표의 출발점")
+        print("  (nothing recorded)")
+    print("\n  The tool failed twice on the Jeju question → value=2. Alerting when this value rises is where operational metrics start")
 
 
 ITEMS = {"builtin": builtin, "custom": custom}

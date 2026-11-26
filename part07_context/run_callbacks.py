@@ -1,10 +1,10 @@
-"""강의노트 Part 7 슬라이드 88~89: Callback 가드레일 + AuditPlugin.
+"""Lecture Notes Part 7, slides 88-89: Callback guardrails + AuditPlugin.
 
-1) 금칙어 입력 → before_model_callback 이 LLM 호출 없이 차단 (키 없이도 동작)
-2) qty>10 → before_tool_callback 이 도구 실행을 막고 오류 dict 반환 (Gemini 키 필요)
-3) 정상 요청 → AuditPlugin 이 도구 실행 시간을 기록 (Gemini 키 필요)
+1) Blocked-word input → before_model_callback blocks it without calling the LLM (works without a key)
+2) qty>10 → before_tool_callback blocks the tool run and returns an error dict (Gemini key required)
+3) Normal request → AuditPlugin records the tool run time (Gemini key required)
 
-실행: python run_callbacks.py
+Run: python run_callbacks.py
 """
 import asyncio
 
@@ -19,16 +19,16 @@ async def main():
     audit = AuditPlugin()
     chat = Session(root_agent, app_name="guard", plugins=[audit])
 
-    r = await chat.send("내 주민등록번호는 900101-1234567 이야")
-    assert r.final_text == "민감정보는 처리할 수 없습니다."
+    r = await chat.send("My resident registration number is 900101-1234567")
+    assert r.final_text == "Sensitive information cannot be processed."
     print("   → state.blocked_count =", (await chat.get_session()).state.get("blocked_count"))
 
     if not has_llm_credentials():
-        print("\n(Gemini 키가 없어 2)·3) 단계는 건너뜀)")
+        print("\n(No Gemini key, so steps 2) and 3) are skipped)")
         return
-    await chat.send("SKU-123 을 20개 담아줘")
-    await chat.send("SKU-123 을 2개 담아줘")
-    print("\n감사 로그:", audit.log)
+    await chat.send("Add 20 of SKU-123")
+    await chat.send("Add 2 of SKU-123")
+    print("\nAudit log:", audit.log)
 
 
 if __name__ == "__main__":

@@ -1,10 +1,10 @@
-"""강의노트 Part 7 슬라이드 85: State 접두사와 읽기·쓰기 방법.
+"""Lecture Notes Part 7, slide 85: State prefixes and how to read and write them.
 
-접두사 | 범위
-(없음) | 현재 세션            예: draft, visits
-user:  | 같은 사용자의 모든 세션  예: user:name
-app:   | 앱의 모든 사용자       예: app:notice
-temp:  | 현재 호출(턴)만        예: temp:raw
+prefix | scope
+(none) | current session                   e.g. draft, visits
+user:  | all sessions of the same user     e.g. user:name
+app:   | all users of the app              e.g. app:notice
+temp:  | current invocation (turn) only    e.g. temp:raw
 """
 import os
 
@@ -13,20 +13,20 @@ from google.adk.tools import ToolContext
 
 
 def remember_name(name: str, tool_context: ToolContext) -> dict:
-    """사용자 이름을 기억한다(user 범위 → 같은 사용자의 다른 세션에서도 보인다).
+    """Remembers the user's name (user scope → visible in other sessions of the same user too).
 
     Args:
-        name: 사용자 이름
+        name: User name
     """
     tool_context.state["user:name"] = name
     return {"status": "success"}
 
 
 def count_visit(tool_context: ToolContext) -> dict:
-    """이번 세션의 방문 횟수를 1 늘리고, 턴 임시값(temp:)도 기록한다."""
+    """Increments this session's visit count by 1 and also records a per-turn temporary value (temp:)."""
     n = tool_context.state.get("visits", 0) + 1
-    tool_context.state["visits"] = n                # 세션 범위
-    tool_context.state["temp:last_tool"] = "count"  # 이번 턴만
+    tool_context.state["visits"] = n                # session scope
+    tool_context.state["temp:last_tool"] = "count"  # this turn only
     return {"status": "success", "visits": n, "notice": tool_context.state.get("app:notice")}
 
 
@@ -34,12 +34,12 @@ root_agent = Agent(
     name="state_agent",
     model=os.getenv("ADK_MODEL", "gemini-3.8-flash"),
     instruction="""
-    사용자 이름: {user:name?}
-    공지: {app:notice?}
-    - 사용자가 이름을 알려주면 remember_name 을 호출한다.
-    - 매 요청마다 count_visit 를 한 번 호출하고 방문 횟수를 알려준다.
-    - 공지가 있으면 첫 응답에 짧게 안내한다.
+    User name: {user:name?}
+    Notice: {app:notice?}
+    - When the user tells you their name, call remember_name.
+    - Call count_visit once on every request and tell the user the visit count.
+    - If there is a notice, mention it briefly in the first response.
     """,
     tools=[remember_name, count_visit],
-    output_key="last_reply",  # 쓰기 ①: 최종 응답을 state["last_reply"]에
+    output_key="last_reply",  # write ①: the final response goes to state["last_reply"]
 )
